@@ -32,10 +32,17 @@ svg text.ts{font-size:12px;fill:var(--text-secondary)}
       <button data-s="star">Star</button>
       <button data-s="square">Square</button>
       <button data-s="eight">Figure eight</button>
+      <button data-s="spiral">Spiral (open)</button>
+      <button data-s="wave">Wave (open)</button>
       <button data-s="draw">Draw your own</button>
     </div>
     <canvas id="stage" width="900" height="600" aria-label="Spinning circles redrawing the shape"></canvas>
     <p class="note" id="hint"></p>
+    <div class="ctl btns" id="joinRow"><span>Open drawings</span>
+      <button data-j="line" aria-pressed="true">Join with a straight line</button>
+      <button data-j="retrace">Go back along the drawing</button>
+      <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="fade" checked>Make the joining part see-through</label>
+    </div>
     <div class="row"><label>Number of circles</label><input type="range" id="k" min="1" max="256" step="1" value="12"><span id="kv"></span></div>
     <div class="row"><label>Speed</label><input type="range" id="spd" min="1" max="100" step="1" value="35"><span id="spdv"></span></div>
     <div class="ctl">
@@ -47,6 +54,7 @@ svg text.ts{font-size:12px;fill:var(--text-secondary)}
       <div class="card"><div class="k">Circles used</div><div class="v" id="cK">–</div></div>
       <div class="card"><div class="k">Average error</div><div class="v" id="cErr">–</div></div>
       <div class="card"><div class="k">Share of the shape's "energy" captured</div><div class="v" id="cEn">–</div></div>
+      <div class="card"><div class="k">Joining part</div><div class="v" id="cJ" style="font-size:14px">–</div></div>
     </div>
 
     <h3 style="font-size:15px;margin:18px 0 4px">Circle sizes by speed</h3>
@@ -69,6 +77,7 @@ svg text.ts{font-size:12px;fill:var(--text-secondary)}
 
   <h2>What's going on</h2>
   <p>Think of the drawing as a point travelling once around the shape. Joseph Fourier's idea (1807) is that any such repeating motion is a sum of simple circular motions: one circle that turns once per loop, one that turns twice, three times, and so on, in both directions. The <strong>Fourier transform</strong> works out how big each circle must be and where it starts.</p>
+  <p>The circles always trace a closed loop, because they come back to where they started after one turn. An open drawing, like a signature or a spiral, is first turned into a loop by adding a joining part, which is drawn see-through so the result looks like your original stroke. Joining with a straight line adds two sharp corners. Going back along the drawing has no corners, but the loop becomes twice as long, so the circles have more to draw. Which works better depends on the shape: for the wave, going back wins; for the long spiral, the straight line wins. Try both and watch the error card.</p>
   <p>Smooth shapes need very few circles. Sharp corners, like the square's, need many small fast circles, which is why the error falls more slowly for them. The same maths compresses music (MP3) and photos (JPEG): keep the big circles, drop the tiny ones.</p>
   <h2>What the simulation does</h2>
   <p>The outline is resampled into 256 evenly spaced points, treated as complex numbers z, and put through a discrete Fourier transform, c<sub>k</sub> = (1/256) Σ z<sub>j</sub> e<sup>−2πikj/256</sup>. The circles are sorted by radius |c<sub>k</sub>|, and the first N of them are chained tip to tail. With all 256 circles the drawing is reproduced exactly.</p>
@@ -79,36 +88,55 @@ svg text.ts{font-size:12px;fill:var(--text-secondary)}
 const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg',NP=256,CW=900,CH=600;
 function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e}
 let shape='heart',pts=[],coef=[],t=0,playing=true,drawing=false,raw=[],errCurve=[];
+// For open drawings: fc = fraction of the loop that is the real drawing; the rest (fc..1) is the joining part.
+let fc=1,isOpen=false,joinMode='line',lastP=null;
+const inDrawn=tt=>tt<fc+1e-9;
 // ---------- shapes ----------
 function poly(vs,n){const out=[];const per=[];let L=0;for(let i=0;i<vs.length;i++){const a=vs[i],b=vs[(i+1)%vs.length];const d=Math.hypot(b[0]-a[0],b[1]-a[1]);per.push(d);L+=d}
  for(let i=0;i<vs.length;i++){const a=vs[i],b=vs[(i+1)%vs.length],m=Math.max(2,Math.round(n*per[i]/L));for(let j=0;j<m;j++)out.push([a[0]+(b[0]-a[0])*j/m,a[1]+(b[1]-a[1])*j/m])}return out}
 function preset(s){const P=[];if(s==='heart'){for(let i=0;i<600;i++){const u=i/600*2*Math.PI;P.push([16*Math.sin(u)**3*14,-(13*Math.cos(u)-5*Math.cos(2*u)-2*Math.cos(3*u)-Math.cos(4*u))*14])}}
  else if(s==='star'){const v=[];for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?95:230;v.push([r*Math.cos(a),r*Math.sin(a)])}return poly(v,600)}
  else if(s==='square')return poly([[-180,-180],[180,-180],[180,180],[-180,180]],600);
- else if(s==='eight'){for(let i=0;i<600;i++){const u=i/600*2*Math.PI;P.push([300*Math.sin(u),220*Math.sin(u)*Math.cos(u)])}}return P}
-// Resample a closed path to NP points evenly spaced along its length
+ else if(s==='eight'){for(let i=0;i<600;i++){const u=i/600*2*Math.PI;P.push([300*Math.sin(u),220*Math.sin(u)*Math.cos(u)])}}
+ else if(s==='spiral'){for(let i=0;i<=600;i++){const u=i/600*5*Math.PI,r=12+218*u/(5*Math.PI);P.push([r*Math.cos(u),r*Math.sin(u)])}}
+ else if(s==='wave'){for(let i=0;i<=600;i++){const x=-330+660*i/600;P.push([x,110*Math.sin(x/45)*Math.exp(-(x*x)/90000)+40*Math.sin(x/120)])}}return P}
+const OPEN_PRESETS=new Set(['spiral','wave']);
+// Resample a closed path (last point joins back to the first) to NP points evenly spaced along its length
 function resample(P){const L=[0];for(let i=1;i<=P.length;i++){const a=P[i-1],b=P[i%P.length];L.push(L[i-1]+Math.hypot(b[0]-a[0],b[1]-a[1]))}const tot=L[P.length],out=[];let j=0;
- for(let k=0;k<NP;k++){const s=k/NP*tot;while(L[j+1]<s)j++;const a=P[j],b=P[(j+1)%P.length],f=(s-L[j])/((L[j+1]-L[j])||1);out.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f])}return out}
+ for(let k=0;k<NP;k++){const s=k/NP*tot;while(L[j+1]<s)j++;const a=P[j],b=P[(j+1)%P.length],f=(s-L[j])/((L[j+1]-L[j])||1);out.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f])}return{out,L,tot}}
 function dft(z){const c=[];for(let k=-NP/2;k<NP/2;k++){let re=0,im=0;for(let j=0;j<NP;j++){const a=-2*Math.PI*k*j/NP,x=z[j][0],y=z[j][1];re+=x*Math.cos(a)-y*Math.sin(a);im+=x*Math.sin(a)+y*Math.cos(a)}c.push({k,re:re/NP,im:im/NP,r:Math.hypot(re,im)/NP})}
  c.sort((a,b)=>b.r-a.r);return c}
 function evalAt(K,tt){let x=0,y=0;for(let i=0;i<K;i++){const c=coef[i],a=2*Math.PI*c.k*tt;x+=c.re*Math.cos(a)-c.im*Math.sin(a);y+=c.re*Math.sin(a)+c.im*Math.cos(a)}return[x,y]}
-function errorFor(K){let s=0;for(let j=0;j<NP;j++){const p=evalAt(K,j/NP);s+=(p[0]-pts[j][0])**2+(p[1]-pts[j][1])**2}return Math.sqrt(s/NP)}
-function size(){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of pts){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}return Math.hypot(x1-x0,y1-y0)}
-function load(P){pts=resample(P);coef=dft(pts);t=0;trail=[];const ks=[];for(let K=1;K<=NP;K=K<8?K+1:Math.ceil(K*1.25))ks.push(K);if(ks[ks.length-1]!==NP)ks.push(NP);const sz=size();errCurve=ks.map(K=>[K,errorFor(K)/sz*100]);drawSpec();drawErr();stats()}
+// Error and size use only the part you actually drew, not the joining part
+function errorFor(K){let s=0,m=0;for(let j=0;j<NP;j++){if(!inDrawn(j/NP))continue;const p=evalAt(K,j/NP);s+=(p[0]-pts[j][0])**2+(p[1]-pts[j][1])**2;m++}return Math.sqrt(s/Math.max(1,m))}
+function size(){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;pts.forEach((p,j)=>{if(!inDrawn(j/NP))return;x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});return Math.hypot(x1-x0,y1-y0)}
+function bboxDiag(P){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of P){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}return Math.hypot(x1-x0,y1-y0)}
+// A drawing counts as open if its ends are more than 8% of its size apart
+function looksOpen(P){const a=P[0],b=P[P.length-1];return Math.hypot(b[0]-a[0],b[1]-a[1])>0.08*bboxDiag(P)}
+function load(P,open){lastP=P;isOpen=!!open;let Q=P;
+ if(isOpen&&joinMode==='retrace')Q=P.concat(P.slice(1,-1).reverse());
+ const rs=resample(Q);pts=rs.out;fc=isOpen?rs.L[P.length-1]/rs.tot:1;
+ coef=dft(pts);t=0;trail=[];const ks=[];for(let K=1;K<=NP;K=K<8?K+1:Math.ceil(K*1.25))ks.push(K);if(ks[ks.length-1]!==NP)ks.push(NP);const sz=size();errCurve=ks.map(K=>[K,errorFor(K)/sz*100]);drawSpec();drawErr();stats()}
 // ---------- drawing ----------
 let trail=[];
 function K(){return +$('k').value}
 function frame(){const c=$('stage'),g=c.getContext('2d');const cs=getComputedStyle(document.documentElement);g.clearRect(0,0,CW,CH);
  if(drawing){g.strokeStyle=cs.getPropertyValue('--accent');g.lineWidth=3;g.beginPath();raw.forEach((p,i)=>i?g.lineTo(p[0]+CW/2,p[1]+CH/2):g.moveTo(p[0]+CW/2,p[1]+CH/2));g.stroke();return}
  if(!pts.length)return;
- if($('showOrig').checked){g.strokeStyle=cs.getPropertyValue('--b');g.lineWidth=2;g.setLineDash([6,6]);g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0]+CW/2,p[1]+CH/2):g.moveTo(p[0]+CW/2,p[1]+CH/2));g.closePath();g.stroke();g.setLineDash([])}
+ const fade=isOpen&&$('fade').checked;
+ if($('showOrig').checked&&lastP){g.strokeStyle=cs.getPropertyValue('--b');g.lineWidth=2;g.setLineDash([6,6]);g.beginPath();lastP.forEach((p,i)=>i?g.lineTo(p[0]+CW/2,p[1]+CH/2):g.moveTo(p[0]+CW/2,p[1]+CH/2));if(!isOpen)g.closePath();g.stroke();
+  if(isOpen&&joinMode==='line'){g.globalAlpha=fade?.25:1;g.setLineDash([2,6]);const a=lastP[lastP.length-1],b=lastP[0];g.beginPath();g.moveTo(a[0]+CW/2,a[1]+CH/2);g.lineTo(b[0]+CW/2,b[1]+CH/2);g.stroke();g.globalAlpha=1}
+  g.setLineDash([])}
  const n=K();let x=CW/2,y=CH/2;const a0=2*Math.PI*t;
  for(let i=0;i<n;i++){const cf=coef[i],a=a0*cf.k,nx=x+cf.re*Math.cos(a)-cf.im*Math.sin(a),ny=y+cf.re*Math.sin(a)+cf.im*Math.cos(a);
   if($('showCircles').checked&&cf.r>0.4){g.strokeStyle='rgba(127,119,221,.35)';g.lineWidth=1;g.beginPath();g.arc(x,y,cf.r,0,7);g.stroke();g.strokeStyle='rgba(127,119,221,.8)';g.beginPath();g.moveTo(x,y);g.lineTo(nx,ny);g.stroke()}
   x=nx;y=ny}
- trail.push([x,y]);if(trail.length>Math.ceil(1/step())+2)trail.shift();
- g.strokeStyle='#E8593C';g.lineWidth=3;g.beginPath();trail.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();
- g.fillStyle='#E8593C';g.beginPath();g.arc(x,y,5,0,7);g.fill()}
+ trail.push([x,y,t]);if(trail.length>Math.ceil(1/step())+2)trail.shift();
+ // Draw the trace in runs: solid over the real drawing, see-through over the joining part
+ g.strokeStyle='#E8593C';g.lineWidth=3;g.lineCap='round';
+ for(let i=1;i<trail.length;){const vis=inDrawn(trail[i][2]);g.globalAlpha=fade&&!vis?0.12:1;g.beginPath();g.moveTo(trail[i-1][0],trail[i-1][1]);
+  do{g.lineTo(trail[i][0],trail[i][1]);i++}while(i<trail.length&&inDrawn(trail[i][2])===vis);g.stroke()}
+ g.globalAlpha=fade&&!inDrawn(t)?0.3:1;g.fillStyle='#E8593C';g.beginPath();g.arc(x,y,5,0,7);g.fill();g.globalAlpha=1}
 const step=()=>(+$('spd').value)/12000;
 function loop(){if(playing&&!drawing){t+=step();if(t>=1)t-=1}frame();requestAnimationFrame(loop)}
 function drawSpec(){const g=$('bars');g.innerHTML='';const n=K(),used=new Set(coef.slice(0,n).map(c=>c.k)),mx=Math.max(...coef.filter(c=>c.k!==0).map(c=>c.r));const show=coef.filter(c=>Math.abs(c.k)<=40&&c.k!==0);
@@ -120,15 +148,20 @@ function drawErr(){const X=K=>50+Math.log(K)/Math.log(NP)*610,mx=Math.max(...err
  [[mx,mx.toFixed(0)+'%'],[1,'1%'],[0.01,'0.01%']].forEach(([e,lab])=>{if(e>mx)return;const t=el('text',{x:44,y:Y(e)+4,class:'ts','text-anchor':'end'},tk);t.textContent=lab});
  const n=K(),e=errorFor(n)/size()*100;$('errDot').setAttribute('cx',X(n));$('errDot').setAttribute('cy',Y(e))}
 function stats(){const n=K(),e=errorFor(n)/size()*100;$('kv').textContent=n;$('cK').textContent=n+' of '+NP;$('cErr').textContent=e<0.001?'≈ 0 (exact)':e.toFixed(e<1?3:1)+'% of its size';
- let tot=0,part=0;coef.forEach((c,i)=>{if(c.k===0)return;tot+=c.r*c.r;if(i<n)part+=c.r*c.r});$('cEn').textContent=(100*part/tot).toFixed(part/tot>0.999?3:1)+'%'}
+ let tot=0,part=0;coef.forEach((c,i)=>{if(c.k===0)return;tot+=c.r*c.r;if(i<n)part+=c.r*c.r});$('cEn').textContent=(100*part/tot).toFixed(part/tot>0.999?3:1)+'%';
+ $('cJ').textContent=isOpen?(joinMode==='line'?'Straight line':'Back along the drawing')+', '+Math.round((1-fc)*100)+'% of the loop':'none (already closed)';
+ $('joinRow').style.opacity=isOpen?1:.5}
 function setShape(s){shape=s;document.querySelectorAll('#shapes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===s));
- if(s==='draw'){pts=[];coef=[];$('hint').textContent='Draw one closed shape in the box with your mouse or finger. It joins up automatically when you let go.';return}
- $('hint').textContent='';load(preset(s))}
+ if(s==='draw'){pts=[];coef=[];lastP=null;$('hint').textContent='Draw a shape in the box with your mouse or finger. It can be closed or open, like a signature or a spiral.';return}
+ $('hint').textContent=OPEN_PRESETS.has(s)?'This drawing is open, so the circles add a joining part to make a loop. It\'s drawn see-through.':'';load(preset(s),OPEN_PRESETS.has(s))}
+function setJoin(j){joinMode=j;document.querySelectorAll('#joinRow button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.j===j));if(lastP&&isOpen)load(lastP,true)}
+document.querySelectorAll('#joinRow button').forEach(b=>b.onclick=()=>setJoin(b.dataset.j));
 function canvasPos(e){const r=$('stage').getBoundingClientRect();return[(e.clientX-r.left)/r.width*CW-CW/2,(e.clientY-r.top)/r.height*CH-CH/2]}
 $('stage').addEventListener('pointerdown',e=>{if(shape!=='draw')setShape('draw');drawing=true;raw=[canvasPos(e)];$('stage').setPointerCapture(e.pointerId)});
 $('stage').addEventListener('pointermove',e=>{if(!drawing)return;const p=canvasPos(e),q=raw[raw.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>2)raw.push(p)});
 $('stage').addEventListener('pointerup',()=>{if(!drawing)return;drawing=false;if(raw.length<10){$('hint').textContent='That was very short. Try drawing a bigger shape.';return}
- const cx=raw.reduce((a,p)=>a+p[0],0)/raw.length,cy=raw.reduce((a,p)=>a+p[1],0)/raw.length;load(raw.map(p=>[p[0]-cx,p[1]-cy]));$('hint').textContent='Your drawing, rebuilt from circles. Draw again to replace it.'});
+ const cx=raw.reduce((a,p)=>a+p[0],0)/raw.length,cy=raw.reduce((a,p)=>a+p[1],0)/raw.length,P=raw.map(p=>[p[0]-cx,p[1]-cy]),open=looksOpen(P);load(P,open);
+ $('hint').textContent=open?'Your drawing is open, so a see-through joining part closes the loop. Draw again to replace it.':'Your drawing, rebuilt from circles. Draw again to replace it.'});
 document.querySelectorAll('#shapes button').forEach(b=>b.onclick=()=>setShape(b.dataset.s));
 $('k').oninput=()=>{trail=[];if(coef.length){drawSpec();drawErr();stats()}};
 $('spd').oninput=()=>{$('spdv').textContent=$('spd').value};$('spd').oninput();
