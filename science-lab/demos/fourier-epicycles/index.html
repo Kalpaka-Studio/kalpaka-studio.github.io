@@ -61,6 +61,21 @@ svg text.ts{font-size:12px;fill:var(--text-secondary)}
       <div class="card"><div class="k">Joining part</div><div class="v" id="cJ" style="font-size:14px">–</div></div>
     </div>
 
+    <h3 style="font-size:15px;margin:18px 0 4px">Save and share</h3>
+    <p class="note" style="margin-top:0">The picture is nothing but its circles: each one is three numbers (how fast it spins, and where its arm starts). Save those numbers and anyone can recreate the drawing.</p>
+    <div class="ctl btns" id="saveWhat"><span>Save</span>
+      <button data-w="used" aria-pressed="true">Only the circles in use (smaller)</button>
+      <button data-w="all">All circles (exact)</button>
+    </div>
+    <div class="ctl">
+      <button id="dl">Download file</button>
+      <button id="link">Copy share link</button>
+      <button id="open">Open a saved file</button>
+      <input type="file" id="file" accept=".json,application/json" style="display:none">
+    </div>
+    <p class="note" id="saveInfo"></p>
+    <input id="linkBox" readonly style="display:none;width:100%;font:12px var(--font-mono,monospace);padding:6px;border:1px solid var(--border);border-radius:6px;background:var(--bg-neutral);color:var(--text-primary)">
+
     <h3 style="font-size:15px;margin:18px 0 4px">Circle sizes by speed</h3>
     <svg id="spec" width="100%" viewBox="0 0 680 170" role="img" aria-label="Radius of each circle by its spinning speed">
       <line x1="30" y1="140" x2="660" y2="140" stroke="var(--b)"/>
@@ -125,7 +140,10 @@ function load(strokes,open){lastStrokes=strokes;isOpen=!!open;const fwd=[],idx=[
  for(const s of strokes){const a=fwd.length;for(const p of s)fwd.push(p);idx.push([a,fwd.length-1])}
  const Q=isOpen&&joinMode==='retrace'?fwd.concat(fwd.slice(1,-1).reverse()):fwd;
  const rs=resample(Q);pts=rs.out;spans=isOpen?idx.map(([a,b])=>[rs.L[a]/rs.tot,rs.L[b]/rs.tot]):[[0,1]];
- coef=dft(pts);t=0;trail=[];const ks=[];for(let K=1;K<=NP;K=K<8?K+1:Math.ceil(K*1.25))ks.push(K);if(ks[ks.length-1]!==NP)ks.push(NP);const sz=size();errCurve=ks.map(K=>[K,errorFor(K)/sz*100]);drawSpec();drawErr();stats()}
+ coef=dft(pts);afterLoad()}
+// Shared by drawings and saved files: reset the animation and recompute the charts
+function afterLoad(){t=0;trail=[];const M=coef.length;$('k').max=M;if(+$('k').value>M)$('k').value=M;
+ const ks=[];for(let K=1;K<=M;K=K<8?K+1:Math.ceil(K*1.25))ks.push(K);if(ks[ks.length-1]!==M)ks.push(M);const sz=size();errCurve=ks.map(K=>[K,errorFor(K)/sz*100]);drawSpec();drawErr();stats();$('linkBox').style.display='none';$('saveInfo').textContent=''}
 // ---------- drawing ----------
 let trail=[];
 function K(){return +$('k').value}
@@ -134,6 +152,8 @@ function frame(){const c=$('stage'),g=c.getContext('2d');const cs=getComputedSty
  if(drawing){g.strokeStyle=cs.getPropertyValue('--accent');g.lineWidth=3;g.lineCap='round';g.globalAlpha=.45;userStrokes.forEach(s=>line(s));g.globalAlpha=1;line(raw);return}
  if(!pts.length)return;
  const fade=isOpen&&$('fade').checked;
+ if($('showOrig').checked&&!lastStrokes){// recreated from a saved file: outline = the full saved set of circles, drawn parts only
+  g.strokeStyle=cs.getPropertyValue('--b');g.lineWidth=2;g.setLineDash([6,6]);let run=[];for(let j=0;j<=NP;j++){const jj=j%NP;if(inDrawn(jj/NP))run.push(pts[jj]);else{if(run.length>1)line(run);run=[]}}if(run.length>1)line(run);g.setLineDash([])}
  if($('showOrig').checked&&lastStrokes){g.strokeStyle=cs.getPropertyValue('--b');g.lineWidth=2;g.setLineDash([6,6]);lastStrokes.forEach(s=>line(s,!isOpen));
   if(isOpen){g.globalAlpha=fade?.25:1;g.setLineDash([2,6]);const n=lastStrokes.length;
    for(let i=0;i<n;i++){const a=lastStrokes[i][lastStrokes[i].length-1],b=lastStrokes[(i+1)%n][0];if(joinMode==='retrace'&&i===n-1)break;line([a,b])}g.globalAlpha=1}
@@ -153,15 +173,15 @@ function loop(){if(playing&&!drawing){t+=step();if(t>=1)t-=1}frame();requestAnim
 function drawSpec(){const g=$('bars');g.innerHTML='';const n=K(),used=new Set(coef.slice(0,n).map(c=>c.k)),mx=Math.max(...coef.filter(c=>c.k!==0).map(c=>c.r));const show=coef.filter(c=>Math.abs(c.k)<=40&&c.k!==0);
  show.forEach(c=>{const x=345+c.k*7.6,h=Math.min(1,c.r/mx)*120;el('rect',{x:(x-2.6).toFixed(1),y:(140-h).toFixed(1),width:5.2,height:Math.max(.6,h).toFixed(1),fill:used.has(c.k)?'#e3ab45':'var(--b)'},g)});
  const tk=$('ticks');tk.innerHTML='';[-40,-20,0,20,40].forEach(k=>{const t=el('text',{x:345+k*7.6,y:152,class:'ts','text-anchor':'middle'},tk);t.textContent=k})}
-function drawErr(){const X=K=>50+Math.log(K)/Math.log(NP)*610,mx=Math.max(...errCurve.map(e=>e[1])),Y=e=>140-Math.log10(Math.max(e,1e-3)/1e-3)/Math.log10(Math.max(mx,1)/1e-3)*125;
+function drawErr(){const X=K=>50+Math.log(K)/Math.log(Math.max(2,coef.length))*610,mx=Math.max(...errCurve.map(e=>e[1])),Y=e=>140-Math.log10(Math.max(e,1e-3)/1e-3)/Math.log10(Math.max(mx,1)/1e-3)*125;
  $('errLine').setAttribute('points',errCurve.map(([k,e])=>X(k).toFixed(1)+','+Y(e).toFixed(1)).join(' '));
- const tk=$('errTicks');tk.innerHTML='';[1,2,5,10,20,50,100,200,512].forEach(k=>{const t=el('text',{x:X(k),y:152,class:'ts','text-anchor':'middle'},tk);t.textContent=k});
+ const tk=$('errTicks');tk.innerHTML='';[1,2,5,10,20,50,100,200,512].filter(k=>k<=coef.length).forEach(k=>{const t=el('text',{x:X(k),y:152,class:'ts','text-anchor':'middle'},tk);t.textContent=k});
  [[mx,mx.toFixed(0)+'%'],[1,'1%'],[0.01,'0.01%']].forEach(([e,lab])=>{if(e>mx)return;const t=el('text',{x:44,y:Y(e)+4,class:'ts','text-anchor':'end'},tk);t.textContent=lab});
  const n=K(),e=errorFor(n)/size()*100;$('errDot').setAttribute('cx',X(n));$('errDot').setAttribute('cy',Y(e))}
-function stats(){const n=K(),e=errorFor(n)/size()*100;$('kv').textContent=n;$('cK').textContent=n+' of '+NP;$('cErr').textContent=e<0.001?'≈ 0 (exact)':e.toFixed(e<1?3:1)+'% of its size';
+function stats(){const n=K(),e=errorFor(n)/size()*100;$('kv').textContent=n;$('cK').textContent=n+' of '+coef.length;$('cErr').textContent=e<0.001?'≈ 0 (exact)':e.toFixed(e<1?3:1)+'% of its size';
  let tot=0,part=0;coef.forEach((c,i)=>{if(c.k===0)return;tot+=c.r*c.r;if(i<n)part+=c.r*c.r});$('cEn').textContent=(100*part/tot).toFixed(part/tot>0.999?3:1)+'%';
  const ns=lastStrokes?lastStrokes.length:1,share=Math.round((1-drawnShare())*100);
- $('cJ').textContent=!isOpen?'none (already closed)':ns>1?ns+' strokes, '+(joinMode==='line'?ns:ns-1)+' see-through joins, '+share+'% of the loop':(joinMode==='line'?'Straight line':'Back along the drawing')+', '+share+'% of the loop';
+ $('cJ').textContent=!isOpen?'none (already closed)':!lastStrokes?spans.length+' drawn part'+(spans.length>1?'s':'')+', '+share+'% of the loop see-through':ns>1?ns+' strokes, '+(joinMode==='line'?ns:ns-1)+' see-through joins, '+share+'% of the loop':(joinMode==='line'?'Straight line':'Back along the drawing')+', '+share+'% of the loop';
  $('joinRow').style.opacity=isOpen?1:.5}
 function setShape(s){shape=s;document.querySelectorAll('#shapes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===s));$('drawTools').style.display=s==='draw'?'flex':'none';
  if(s==='draw'){pts=[];coef=[];lastStrokes=null;userStrokes=[];$('hint').textContent='Draw in the box with your mouse or finger. You can lift the pen and keep drawing, like writing a signature: every stroke is added and joined with see-through lines. Tap for a dot.';return}
@@ -186,7 +206,40 @@ document.querySelectorAll('#shapes button').forEach(b=>b.onclick=()=>setShape(b.
 $('k').oninput=()=>{trail=[];if(coef.length){drawSpec();drawErr();stats()}};
 $('spd').oninput=()=>{$('spdv').textContent=$('spd').value};$('spd').oninput();
 $('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play'};
-setShape('heart');requestAnimationFrame(loop);
+// ---------- save, share and open ----------
+// File format (JSON): circles are [speed k, x, y] in canvas pixels, biggest first.
+// "visible" lists the parts of the loop (0..1) that are real strokes; the rest is drawn see-through.
+let saveWhat='used';
+function saveData(){const n=saveWhat==='all'?coef.length:K();return{type:'kalpaka-fourier-drawing',version:1,circlesInUse:K(),
+ visible:isOpen?spans.map(([a,b])=>[+a.toFixed(5),+b.toFixed(5)]):[],circles:coef.slice(0,n).map(c=>[c.k,+c.re.toFixed(3),+c.im.toFixed(3)])}}
+// Compact binary version for links: 16-bit numbers, then base64url. Positions are stored in steps of
+// 1/S pixel, where S is chosen per drawing so the biggest circle just fits (finer steps for smaller drawings).
+function pack(d){const big=Math.max(1e-6,...d.circles.map(([,x,y])=>Math.max(Math.abs(x),Math.abs(y)))),S=Math.max(1,Math.min(4096,Math.floor(32767/big)));
+ const a=[2,d.circles.length,d.circlesInUse,d.visible.length,S];d.visible.forEach(([x,y])=>a.push(Math.round(x*32767),Math.round(y*32767)));
+ const cl=v=>Math.max(-32767,Math.min(32767,Math.round(v*S)));d.circles.forEach(([k,x,y])=>a.push(k,cl(x),cl(y)));
+ const b=new Uint8Array(new Int16Array(a).buffer);let s='';b.forEach(v=>s+=String.fromCharCode(v));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function unpack(str){const s=atob(str.replace(/-/g,'+').replace(/_/g,'/'));const b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);const a=new Int16Array(b.buffer.slice(0,b.length-b.length%2));
+ if(a[0]!==2)throw new Error('version');let i=5;const n=a[1],use=a[2],nv=a[3],S=a[4],visible=[],circles=[];if(S<1)throw new Error('scale');for(let v=0;v<nv;v++){visible.push([a[i]/32767,a[i+1]/32767]);i+=2}
+ if(a.length<i+3*n)throw new Error('short');for(let c=0;c<n;c++){circles.push([a[i],a[i+1]/S,a[i+2]/S]);i+=3}return{type:'kalpaka-fourier-drawing',version:1,circlesInUse:use,visible,circles}}
+function openData(d,source){if(!d||d.type!=='kalpaka-fourier-drawing'||!Array.isArray(d.circles)||!d.circles.length)throw new Error('not a drawing');
+ coef=d.circles.map(([k,re,im])=>({k:Math.round(k),re:+re,im:+im,r:Math.hypot(re,im)})).sort((a,b)=>b.r-a.r);
+ spans=Array.isArray(d.visible)&&d.visible.length?d.visible.map(([a,b])=>[+a,+b]):[[0,1]];isOpen=spans.length>1||spans[0][0]>1e-6||spans[0][1]<1-1e-6;
+ lastStrokes=null;userStrokes=[];shape='saved';document.querySelectorAll('#shapes button').forEach(b=>b.setAttribute('aria-pressed','false'));$('drawTools').style.display='none';
+ pts=[];for(let j=0;j<NP;j++)pts.push(evalAt(coef.length,j/NP));
+ $('k').max=coef.length;$('k').value=Math.min(coef.length,Math.max(1,d.circlesInUse||coef.length));afterLoad();
+ $('hint').textContent='Recreated '+source+': '+coef.length+' circles, nothing else. Pick a shape above to start again.'}
+function bytes(n){return n<1024?n+' bytes':(n/1024).toFixed(1)+' KB'}
+document.querySelectorAll('#saveWhat button').forEach(b=>b.onclick=()=>{saveWhat=b.dataset.w;document.querySelectorAll('#saveWhat button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('dl').onclick=()=>{if(!coef.length)return;const d=saveData(),txt=JSON.stringify(d),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download='fourier-drawing.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+ $('saveInfo').textContent='Saved '+d.circles.length+' circles ('+bytes(txt.length)+') as fourier-drawing.json.'};
+$('link').onclick=async()=>{if(!coef.length)return;const d=saveData(),url=location.href.split('#')[0]+'#d='+pack(d);const box=$('linkBox');box.value=url;box.style.display='block';box.select();
+ let ok=false;try{await navigator.clipboard.writeText(url);ok=true}catch(e){}
+ $('saveInfo').textContent=(ok?'Link copied. ':'Copy the link below. ')+'It holds '+d.circles.length+' circles in '+bytes(url.length)+' of text. Anyone who opens it sees the drawing recreated.'};
+$('open').onclick=()=>$('file').click();
+$('file').onchange=()=>{const f=$('file').files[0];if(!f)return;f.text().then(txt=>{try{openData(JSON.parse(txt),'from '+f.name)}catch(e){$('saveInfo').textContent='That file isn\'t a saved Fourier drawing.'}});$('file').value=''};
+function fromHash(){const m=location.hash.match(/^#d=([A-Za-z0-9_-]+)$/);if(!m)return false;try{openData(unpack(m[1]),'from a shared link');return true}catch(e){$('saveInfo').textContent='That link doesn\'t contain a valid drawing.';return false}}
+window.addEventListener('hashchange',fromHash);
+if(!fromHash())setShape('heart');requestAnimationFrame(loop);
 </script>
 </body>
 </html>
