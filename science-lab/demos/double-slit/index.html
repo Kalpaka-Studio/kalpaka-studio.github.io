@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Double-slit experiment</title>
+  <meta name="description" content="Fire particles one at a time through two slits, watch interference bands build up, and see what a which-slit detector does.">
+  <link rel="stylesheet" href="../../shared/lab.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb"><a href="../../">Science Lab</a> / Physics</div>
+  <h1>Double-slit experiment</h1>
+  <p class="lede">Particles go through two slits one at a time. Each one lands at a random spot, but together they build up bright and dark bands. Switch on the which-slit detector and the bands disappear.</p>
+  <div class="panel">
+<style>
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:8px 0;font-size:13px;color:var(--text-secondary)}
+.row{display:flex;align-items:center;gap:12px;margin:4px 0;font-size:13px;color:var(--text-secondary)}
+.row label{min-width:120px}.row input{flex:1;min-width:0}.row span{min-width:70px;text-align:right;color:var(--text-primary);font-weight:500}
+@media (max-width:520px){.row{gap:8px}.row label{min-width:0;flex:0 0 96px;font-size:12px}.row span{min-width:0;flex:0 0 58px;font-size:12px}}
+.card{background:var(--bg-neutral);border-radius:var(--radius);padding:.75rem 1rem}
+.card .k{font-size:12px;color:var(--text-secondary)}.card .v{font-size:18px;font-weight:500;color:var(--text-primary)}
+.tg{position:relative;width:32px;height:18px;background:var(--border-strong);border-radius:9px;display:inline-block;transition:background .2s}
+.tg:has(input:checked){background:var(--text-warning)}
+.tg input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.tg span{position:absolute;top:2px;left:2px;width:14px;height:14px;background:#fff;border-radius:50%;transition:transform .2s;pointer-events:none}
+.tg input:checked+span{transform:translateX(14px)}
+</style>
+<h2 class="sr-only">Single-particle double-slit simulation with adjustable wavelength, slit separation, slit width, distance and screen scale, and an optional which-slit detector.</h2>
+<svg width="100%" viewBox="0 0 680 290" role="img">
+<title>Single-particle double-slit simulation</title>
+<desc>Emitter, barrier with two slits, optional detectors, screen with hits, and a histogram compared with theory.</desc>
+<defs><clipPath id="cl"><rect x="263" y="40" width="277" height="180"/></clipPath></defs>
+<text class="ts" x="70" y="24" text-anchor="middle">Emitter</text>
+<text class="ts" x="257" y="24" text-anchor="middle">Barrier</text>
+<text class="ts" x="555" y="24" text-anchor="middle">Screen</text>
+<text class="ts" x="628" y="24" text-anchor="middle">Counts</text>
+<polygon id="cone" points="110,127 110,133 254,160 254,100" opacity="0.08"/>
+<rect x="30" y="115" width="80" height="30" rx="4" fill="var(--bg2)" stroke="var(--t)" stroke-width="0.5"/>
+<circle id="led" cx="102" cy="130" r="3" opacity="0.3"/>
+<g id="barrier" fill="var(--t)"></g>
+<g id="wall"></g>
+<g id="det" opacity="0">
+<rect id="b1" x="268" width="16" height="10" rx="2" fill="none" stroke="#BA7517" stroke-width="1"/>
+<rect id="b2" x="268" width="16" height="10" rx="2" fill="none" stroke="#BA7517" stroke-width="1"/>
+<circle id="d1" cx="276" r="2.5" fill="#EF9F27" opacity="0.25"/>
+<circle id="d2" cx="276" r="2.5" fill="#EF9F27" opacity="0.25"/>
+</g>
+<g id="rings" clip-path="url(#cl)" fill="none" stroke-width="1"></g>
+<g id="fly"></g>
+<rect x="540" y="40" width="30" height="180" fill="var(--bg2)" stroke="var(--t)" stroke-width="0.5"/>
+<g id="dots"></g>
+<line x1="585" y1="40" x2="585" y2="220" stroke="var(--b)" stroke-width="0.5"/>
+<g id="hist" opacity="0.7"></g>
+<polyline id="thL" fill="none" stroke="#378ADD" stroke-width="1"/>
+<polyline id="thR" fill="none" stroke="#D85A30" stroke-width="1"/>
+<polyline id="theory" fill="none" stroke="var(--t)" stroke-width="1" stroke-dasharray="3 2"/>
+<text class="ts" x="415" y="244" text-anchor="middle" id="caption"></text>
+<text class="ts" x="415" y="262" text-anchor="middle" id="range"></text>
+<line x1="30" y1="280" x2="48" y2="280" stroke="var(--t)" stroke-dasharray="3 2"/>
+<text class="ts" x="52" y="284">Theory total</text>
+<g id="leg2" opacity="0"><line x1="150" y1="280" x2="168" y2="280" stroke="#378ADD"/><text class="ts" x="172" y="284">Left slit</text>
+<line x1="240" y1="280" x2="258" y2="280" stroke="#D85A30"/><text class="ts" x="262" y="284">Right slit</text></g>
+</svg>
+<div class="ctl">
+<button id="play">Play</button>
+<button id="one">Emit 1</button>
+<button id="k">+1,000 instantly</button>
+<button id="reset">Reset</button>
+<label style="display:flex;align-items:center;gap:6px;cursor:pointer"><span class="tg"><input type="checkbox" id="obs"><span></span></span>Which-slit detector</label>
+<label style="display:flex;align-items:center;gap:6px">Screen scale <select id="scale"><option value="auto">Auto-zoom</option><option value="fixed">Fixed ±20 mm</option></select></label>
+</div>
+<div class="row"><label>Emission rate</label><input type="range" id="rate" min="0" max="100" step="1" value="20"><span id="ratev"></span></div>
+<div class="row"><label>Wavelength λ</label><input type="range" id="lam" min="400" max="700" step="1" value="633"><span id="lamv"></span></div>
+<div class="row"><label>Slit separation d</label><input type="range" id="d" min="0.1" max="1" step="0.05" value="0.3"><span id="dv"></span></div>
+<div class="row"><label>Slit width a</label><input type="range" id="a" min="0.02" max="0.2" step="0.01" value="0.1"><span id="av"></span></div>
+<div class="row"><label>Screen distance L</label><input type="range" id="L" min="0.5" max="3" step="0.1" value="1"><span id="Lv"></span></div>
+<p id="warn" style="font-size:13px;color:var(--text-warning);margin:4px 0;min-height:18px"></p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px">
+<div class="card"><div class="k">Emitted</div><div class="v" id="sE">0</div></div>
+<div class="card"><div class="k">Hit the barrier</div><div class="v" id="sB">0</div></div>
+<div class="card"><div class="k">Reached screen</div><div class="v" id="sS">0</div></div>
+<div class="card"><div class="k">Missed screen</div><div class="v" id="sO">0</div></div>
+<div class="card"><div class="k">Left / right slit</div><div class="v" id="sLR">unknown</div></div>
+<div class="card"><div class="k">Fringe spacing</div><div class="v" id="sF">–</div></div>
+<div class="card"><div class="k">Fringe visibility</div><div class="v" id="sV">–</div></div>
+</div>
+<script>
+const NS='http://www.w3.org/2000/svg',$=i=>document.getElementById(i),NB=90,CL='#378ADD',CR='#D85A30',HF=20,GAP=0.05;
+let LAM,D,A,L,H,R,col,y1,y2,gh,obs=false,E,B,S,O,nL,nR,bins,binsL,binsR,P,PL,PR,note='';
+const px=y=>130+y*90/H;
+const sinc2=x=>x===0?1:(Math.sin(x)/x)**2;
+const fOne=(y,s)=>sinc2(Math.PI*A*(y-s*D/2)/L/LAM);
+const fBoth=y=>Math.cos(Math.PI*D*y/L/LAM)**2*sinc2(Math.PI*A*y/L/LAM);
+function wl(l){let r=0,g=0,b=0;if(l<440){r=(440-l)/40;b=1}else if(l<490){g=(l-440)/50;b=1}else if(l<510){g=1;b=(510-l)/20}else if(l<580){r=(l-510)/70;g=1}else if(l<645){r=1;g=(645-l)/65}else r=1;return`rgb(${Math.round(r*230)},${Math.round(g*200)},${Math.round(b*230)})`}
+function el(tag,at,p){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);p&&p.appendChild(e);return e}
+function constrain(src){const d=+$('d').value,a=+$('a').value;note='';if(d>=a+GAP-1e-9)return;
+if(src==='a'){const nd=Math.min(1,Math.ceil((a+GAP-1e-9)/0.05)*0.05);$('d').value=nd.toFixed(2);note='Slit separation raised to '+nd.toFixed(2)+' mm so the slits stay apart.'}
+else{const na=Math.max(0.02,Math.round((d-GAP)*100)/100);$('a').value=na.toFixed(2);note='Slit width reduced to '+na.toFixed(2)+' mm so the slits stay apart.'}}
+function setup(){LAM=+$('lam').value*1e-6;D=+$('d').value;A=+$('a').value;L=+$('L').value*1000;
+const env=LAM*L/A;H=$('scale').value==='auto'?1.25*env:HF;R=Math.max(H,4*env);col=wl(+$('lam').value);
+$('lamv').textContent=$('lam').value+' nm';$('dv').textContent=D.toFixed(2)+' mm';$('av').textContent=A.toFixed(2)+' mm';$('Lv').textContent=(L/1000).toFixed(1)+' m';
+const sep=10+D*40;gh=4+A*40;y1=130-sep/2;y2=130+sep/2;
+const b=$('barrier');b.innerHTML='';[[40,y1-gh/2],[y1+gh/2,y2-gh/2],[y2+gh/2,220]].forEach(([t,e])=>el('rect',{x:254,y:t,width:6,height:Math.max(0,e-t)},b));
+$('b1').setAttribute('y',y1-gh/2-12);$('d1').setAttribute('cy',y1-gh/2-7);$('b2').setAttribute('y',y2+gh/2+2);$('d2').setAttribute('cy',y2+gh/2+7);
+$('cone').setAttribute('fill',col);$('led').setAttribute('fill',col);$('rings').setAttribute('stroke',col);
+$('range').textContent=$('scale').value==='auto'?'Screen shows ±'+H.toFixed(1)+' mm (auto-zoomed to the diffraction envelope)':'Screen shows a fixed ±'+HF+' mm, so λ, L, d and a changes are visible to scale';
+const dy=LAM*L/D,bw=2*H/NB;$('sF').textContent=dy.toFixed(2)+' mm';
+const w=[];if(note)w.push(note);if(dy<3*bw)w.push('Fringes are finer than the screen resolution here. Reduce d, or switch to auto-zoom.');
+if(env>H)w.push('The central envelope (±'+env.toFixed(1)+' mm) is wider than the screen, so some particles miss it.');
+$('warn').textContent=w.join(' ');reset()}
+function computeP(){P=[];PL=[];PR=[];for(let i=0;i<NB;i++){let s=0,l=0,r=0;for(let j=0;j<12;j++){const y=-H+(i+(j+.5)/12)*(2*H/NB);l+=fOne(y,-1);r+=fOne(y,1);s+=fBoth(y)}
+if(obs){P.push((l+r)/2);PL.push(l/2);PR.push(r/2)}else P.push(s)}
+const t=P.reduce((a,b)=>a+b,0);P=P.map(v=>v/t);if(obs){PL=PL.map(v=>v/t);PR=PR.map(v=>v/t)}}
+function sampleY(s){for(let n=0;n<200000;n++){const y=(Math.random()*2-1)*R;const f=s===0?fBoth(y):fOne(y,s);if(Math.random()<f)return y}return 0}
+function fire(){E++;const yb=100+Math.random()*60;let slit=0;if(Math.abs(yb-y1)<=gh/2)slit=-1;else if(Math.abs(yb-y2)<=gh/2)slit=1;
+if(!slit){B++;return{yb,blocked:true}}const y=sampleY(obs?slit:0);if(slit<0)nL++;else nR++;
+if(Math.abs(y)>H){O++;return{yb,slit,y,off:true}}S++;return{yb,slit,y}}
+function record(r){if(r.blocked){mark(r.yb);return}if(r.off)return;const i=Math.min(NB-1,Math.floor((r.y+H)/(2*H)*NB));bins[i]++;if(obs)(r.slit<0?binsL:binsR)[i]++;dot(r)}
+function mark(yb){const w=$('wall');el('rect',{x:251,y:yb-.5,width:3,height:1,fill:'var(--t)',opacity:.5},w);if(w.childNodes.length>300)w.removeChild(w.firstChild)}
+function dot(r){const g=$('dots');el('circle',{cx:(542+Math.random()*26).toFixed(1),cy:px(r.y).toFixed(1),r:.9,opacity:.75,fill:obs?(r.slit<0?CL:CR):col},g);if(g.childNodes.length>3000)g.removeChild(g.firstChild)}
+function vis(a){const dy=LAM*L/D,bw=2*H/NB;if(dy<3*bw)return null;let br=0,nb=0,dk=0,nd=0;const env=LAM*L/A*0.6;
+for(let i=0;i<NB;i++){const y=-H+(i+.5)*bw;if(Math.abs(y)>env)continue;const ph=((y/dy)%1+1)%1;if(ph<0.12||ph>0.88){br+=a[i];nb++}else if(Math.abs(ph-.5)<0.12){dk+=a[i];nd++}}
+if(!nb||!nd)return null;br/=nb;dk/=nd;return br+dk>0?(br-dk)/(br+dk):0}
+function render(){const h=$('hist');h.innerHTML='';const exp=P.map(p=>p*S);const mx=Math.max(1,...bins,...exp);const sc=v=>(585+v/mx*80).toFixed(1);
+for(let i=0;i<NB;i++){const yy=40+i*2;if(obs){const l=binsL[i],r=binsR[i];if(l)el('rect',{x:585,y:yy,width:(l/mx*80).toFixed(1),height:1.8,fill:CL},h);if(r)el('rect',{x:sc(l),y:yy,width:(r/mx*80).toFixed(1),height:1.8,fill:CR},h)}
+else if(bins[i])el('rect',{x:585,y:yy,width:(bins[i]/mx*80).toFixed(1),height:1.8,fill:col},h)}
+const pts=a=>S?a.map((e,i)=>sc(e*S)+','+(41+i*2)).join(' '):'';
+$('theory').setAttribute('points',pts(P));$('thL').setAttribute('points',obs?pts(PL):'');$('thR').setAttribute('points',obs?pts(PR):'');
+const T=S+O;$('sE').textContent=E.toLocaleString();$('sB').textContent=B.toLocaleString()+(E?' ('+Math.round(B/E*100)+'%)':'');$('sS').textContent=S.toLocaleString();
+$('sO').textContent=O.toLocaleString()+(T?' ('+Math.round(O/T*100)+'%)':'');
+$('sLR').textContent=obs?nL.toLocaleString()+' / '+nR.toLocaleString():'unknown';
+const vm=vis(bins),vt=vis(P);$('sV').textContent=vt===null?'not resolvable':S<50?'needs 50+ hits':vm.toFixed(2)+' (theory '+(vt<0.1?'≈0':vt.toFixed(2))+')'}
+const flights=[];
+function launch(){flights.push({r:fire(),t:0});$('led').setAttribute('opacity',1);setTimeout(()=>$('led').setAttribute('opacity',.3),80)}
+function step(dt){const g=$('fly'),rg=$('rings');g.innerHTML='';rg.innerHTML='';
+for(let k=flights.length-1;k>=0;k--){const f=flights[k],r=f.r,T1=.45,T2=.55;f.t+=dt;
+if(f.t<T1){const p=f.t/T1;el('circle',{cx:110+p*144,cy:130+(r.yb-130)*p,r:2.5,fill:col},g)}
+else if(r.blocked){if(!f.done){f.done=1;record(r);render()}if(f.t>T1+.15)flights.splice(k,1)}
+else if(f.t<T1+T2){const p=(f.t-T1)/T2,sy=r.slit<0?y1:y2,ty=Math.max(36,Math.min(224,px(r.y)));
+if(obs){if(!f.lit){f.lit=1;const d=$(r.slit<0?'d1':'d2');d.setAttribute('opacity',1);setTimeout(()=>d.setAttribute('opacity',.25),250)}
+el('circle',{cx:260+p*280,cy:sy+(ty-sy)*p,r:2.5,fill:r.slit<0?CL:CR},g)}
+else[y1,y2].forEach(cy=>el('circle',{cx:260,cy,r:p*300,opacity:(0.6*(1-p)).toFixed(2)},rg))}
+else{record(r);render();flights.splice(k,1)}}}
+const rateOf=v=>Math.round(Math.pow(10,v/100*3.3)*10)/10;
+let playing=false,acc=0,last=performance.now();
+function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;const rate=rateOf(+$('rate').value);
+if(playing){acc+=rate*dt;if(rate<=12){while(acc>=1){acc--;launch()}}else{const n=Math.floor(acc);acc-=n;if(n){for(let i=0;i<n;i++)record(fire());render()}}}
+step(dt);requestAnimationFrame(loop)}
+function reset(){E=B=S=O=nL=nR=0;bins=new Array(NB).fill(0);binsL=new Array(NB).fill(0);binsR=new Array(NB).fill(0);flights.length=0;$('dots').innerHTML='';$('wall').innerHTML='';
+$('caption').textContent=obs?'Detector records which slit: each particle diffracts from one slit only':'No measurement at the slits: the wave passes through both';
+$('det').setAttribute('opacity',obs?1:0);$('leg2').setAttribute('opacity',obs?1:0);computeP();render()}
+$('rate').oninput=()=>{$('ratev').textContent=rateOf(+$('rate').value)+' /s'};$('rate').oninput();
+['lam','L'].forEach(id=>$(id).addEventListener('input',()=>{note='';setup()}));
+['d','a'].forEach(id=>$(id).addEventListener('input',()=>{constrain(id);setup()}));
+$('scale').onchange=setup;
+$('play').onclick=()=>{playing=!playing;$('play').innerHTML=playing?'Pause':'Play'};
+$('one').onclick=launch;
+$('k').onclick=()=>{let n=0;while(n<1000){const r=fire();record(r);if(!r.blocked)n++}render()};
+$('reset').onclick=reset;
+$('obs').onchange=e=>{obs=e.target.checked;reset()};
+setup();requestAnimationFrame(loop);
+</script>
+
+  </div>
+
+  <h2>Try this</h2>
+  <ol>
+    <li><strong>One at a time.</strong> Set the emission rate to about 2/s and press Play. Each particle lands at a random-looking spot, and nobody can say where the next one will land.</li>
+    <li><strong>The pattern appears.</strong> Raise the rate to 50–100/s. Stripes start to form after a few hundred hits.</li>
+    <li><strong>Full statistics.</strong> Press +1,000 instantly twice. You should see 5 sharp fringes and a fringe visibility of about 0.9.</li>
+    <li><strong>Measure the path.</strong> Turn on the which-slit detector and repeat. The fringes vanish and leave one smooth hump. The same number of particles still reach the screen: measuring which slit they used doesn't stop them, it removes the cancellation between the two paths.</li>
+    <li><strong>Wavelength and distance.</strong> Switch the screen scale to Fixed, turn the detector off, then slide λ and L. The fringes spread out as either one grows, following Δy = λL/d.</li>
+  </ol>
+
+  <h2>What the simulation does</h2>
+  <p>Each particle that gets through a slit lands at a random position, chosen according to the probability |ψ|² from the standard double-slit formula. With the detector off it uses the two-slit pattern. With it on, the particle's slit is known, so it uses that one slit's diffraction pattern. The dashed line is what theory predicts for the number of particles you've sent.</p>
+  <p>This is a model, not a real quantum experiment. A normal computer can't hold a superposition, so the randomness comes from the browser's random-number generator and "collapse" is a switch between two formulas. The bands themselves are real physics: single-photon and single-electron versions of this experiment show exactly this build-up.</p>
+  <p>The "observer" doesn't need to be a person. Any interaction that records which slit the particle took destroys the interference.</p>
+
+  <footer>Part of <a href="../../">Science Lab</a> by <a href="../../../">Kalpaka Studio</a>.</footer>
+</div>
+</body>
+</html>

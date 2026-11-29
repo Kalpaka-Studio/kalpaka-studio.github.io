@@ -1,0 +1,63 @@
+/* Shared look for every Science Lab page. Colors are tokens so light and dark mode both work. */
+:root {
+  --bg: #f7f6f2;
+  --card: #ffffff;
+  --text-primary: #1f1f1d;
+  --text-secondary: #5f5e5a;
+  --text-muted: #888780;
+  --text-warning: #854f0b;
+  --accent: #b7791f;
+  --bg-neutral: #efede6;
+  --bg2: #ffffff;
+  --t: #73726c;
+  --b: #d3d1c7;
+  --border: rgba(0, 0, 0, 0.12);
+  --border-strong: rgba(0, 0, 0, 0.25);
+  --radius: 8px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161614;
+    --card: #1f1f1d;
+    --text-primary: #ecebe6;
+    --text-secondary: #b4b2a9;
+    --text-muted: #888780;
+    --text-warning: #efb550;
+    --accent: #e3ab45;
+    --bg-neutral: #262624;
+    --bg2: #1f1f1d;
+    --t: #9c9a92;
+    --b: #444441;
+    --border: rgba(255, 255, 255, 0.12);
+    --border-strong: rgba(255, 255, 255, 0.25);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text-primary);
+  font: 16px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+.wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+a { color: var(--accent); }
+h1 { font-size: 28px; font-weight: 600; margin: 0 0 4px; letter-spacing: -0.5px; }
+h2 { font-size: 20px; font-weight: 600; margin: 32px 0 8px; }
+p, li { color: var(--text-secondary); }
+.crumb { font-size: 14px; margin-bottom: 16px; }
+.lede { margin: 0 0 20px; }
+button, select {
+  font: inherit; font-size: 13px; color: var(--text-primary);
+  background: transparent; border: 1px solid var(--border-strong);
+  border-radius: var(--radius); padding: 6px 12px; cursor: pointer;
+}
+button:hover, select:hover { background: var(--bg-neutral); }
+button:active { transform: scale(0.98); }
+select { padding: 5px 8px; background: var(--card); }
+input[type="range"] { accent-color: var(--accent); }
+svg .ts { font-size: 12px; fill: var(--text-secondary); font-family: inherit; }
+.panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+@media (max-width: 520px) { .panel { padding: 12px 10px; } }
+footer { margin-top: 40px; font-size: 13px; color: var(--text-muted); }

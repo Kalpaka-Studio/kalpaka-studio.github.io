@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Science Lab</title>
+  <meta name="description" content="Interactive physics, chemistry and maths experiments you can run in your browser. From Kalpaka Studio.">
+  <link rel="stylesheet" href="shared/lab.css">
+  <style>
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 20px; }
+    .demo { display: block; text-decoration: none; color: inherit; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; transition: border-color .15s; }
+    .demo:hover { border-color: var(--accent); }
+    .demo h3 { margin: 6px 0 4px; font-size: 17px; font-weight: 600; color: var(--text-primary); }
+    .demo p { margin: 0; font-size: 14px; }
+    .tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--bg-neutral); color: var(--text-secondary); }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .filters button[aria-pressed="true"] { background: var(--bg-neutral); border-color: var(--accent); }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb"><a href="../">Kalpaka Studio</a></div>
+  <h1>Science Lab</h1>
+  <p class="lede">Interactive experiments in physics, chemistry and maths. Change the settings, run the experiment and see what happens.</p>
+  <div class="filters" id="filters"></div>
+  <div class="grid" id="grid"></div>
+  <footer>Made by Kalpaka Studio. The simulations use the real equations but run on your computer, so they're models of the experiments, not the experiments themselves.</footer>
+</div>
+<script src="demos.js"></script>
+<script>
+  const demos = window.LAB_DEMOS || [];
+  const subjects = ['All', ...new Set(demos.map(d => d.subject))];
+  let current = 'All';
+  function draw() {
+    const grid = document.getElementById('grid');
+    grid.innerHTML = '';
+    demos.filter(d => current === 'All' || d.subject === current).forEach(d => {
+      const a = document.createElement('a');
+      a.className = 'demo';
+      a.href = 'demos/' + d.slug + '/';
+      a.innerHTML = '<span class="tag"></span><h3></h3><p></p>';
+      a.querySelector('.tag').textContent = d.subject;
+      a.querySelector('h3').textContent = d.title;
+      a.querySelector('p').textContent = d.summary;
+      grid.appendChild(a);
+    });
+  }
+  const f = document.getElementById('filters');
+  if (subjects.length > 2) subjects.forEach(s => {
+    const b = document.createElement('button');
+    b.textContent = s;
+    b.setAttribute('aria-pressed', s === current);
+    b.onclick = () => { current = s; f.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); };
+    f.appendChild(b);
+  });
+  draw();
+</script>
+</body>
+</html>
