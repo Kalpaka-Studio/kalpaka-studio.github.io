@@ -35,5 +35,26 @@ window.LAB_DEMOS = [
     subject: 'Chemistry',
     summary: 'Build up s, p, d and f orbitals one measurement at a time, then make the electron jump levels and see the colour of light it gives off.',
     added: '2026-11-29'
+  },
+  {
+    slug: 'fourier-epicycles',
+    title: 'Fourier epicycles',
+    subject: 'Maths',
+    summary: 'Draw any closed shape and watch a chain of spinning circles redraw it. Add circles one by one and see how few you need.',
+    added: '2026-11-29'
+  },
+  {
+    slug: 'galton-board',
+    title: 'Galton board',
+    subject: 'Maths',
+    summary: 'Drop balls through rows of pegs. Each bounce is a coin toss, yet together they pile up into a bell curve.',
+    added: '2026-11-29'
+  },
+  {
+    slug: 'chaos',
+    title: 'Chaos: the double pendulum',
+    subject: 'Maths',
+    summary: 'Start several double pendulums a millionth of a degree apart and watch them move as one, then suddenly go completely different ways.',
+    added: '2026-11-29'
   }
 ];

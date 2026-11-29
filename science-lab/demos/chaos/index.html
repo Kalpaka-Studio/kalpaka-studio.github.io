@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chaos: the double pendulum</title>
+  <meta name="description" content="Start several double pendulums a billionth of a degree apart and watch them stay together, then suddenly go completely different ways.">
+  <link rel="stylesheet" href="../../shared/lab.css">
+<style>
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;font-size:13px;color:var(--text-secondary)}
+.row{display:flex;align-items:center;gap:12px;margin:4px 0;font-size:13px;color:var(--text-secondary)}
+.row label{min-width:150px}.row input{flex:1;min-width:0}.row span{min-width:80px;text-align:right;color:var(--text-primary);font-weight:500}
+@media (max-width:520px){.row{gap:8px}.row label{min-width:0;flex:0 0 110px;font-size:12px}.row span{min-width:0;flex:0 0 66px;font-size:12px}}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}
+.card{background:var(--bg-neutral);border-radius:var(--radius);padding:.75rem 1rem}
+.card .k{font-size:12px;color:var(--text-secondary)}.card .v{font-size:16px;font-weight:500;color:var(--text-primary)}
+.btns button[aria-pressed="true"]{border-color:var(--accent);background:var(--bg-neutral)}
+canvas#pend{width:100%;aspect-ratio:1/1;max-width:520px;margin:0 auto;border-radius:8px;background:var(--bg2);border:1px solid var(--border);display:block}
+svg text.ts{font-size:12px;fill:var(--text-secondary)}
+.note{font-size:13px;margin:6px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb"><a href="../../">Science Lab</a> / Maths</div>
+  <h1>Chaos: the double pendulum</h1>
+  <p class="lede">A pendulum hanging from another pendulum follows simple, exact laws, yet it's impossible to predict for long. Start several of them almost exactly together and watch what happens.</p>
+
+  <div class="panel">
+    <canvas id="pend" width="600" height="600" aria-label="Double pendulums swinging, with trails"></canvas>
+    <div class="ctl btns" id="pre"><span>Start</span>
+      <button data-a="20">Gentle swing (20°)</button>
+      <button data-a="120" aria-pressed="true">Big swing (120°)</button>
+      <button data-a="170">Nearly upside down (170°)</button>
+    </div>
+    <div class="ctl">
+      <button id="play">Pause</button>
+      <button id="restart">Restart</button>
+      <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="trails" checked>Show trails</label>
+    </div>
+    <div class="row"><label>Starting angle</label><input type="range" id="ang" min="5" max="179" step="1" value="120"><span id="angv"></span></div>
+    <div class="row"><label>Pendulums</label><input type="range" id="np" min="2" max="6" step="1" value="3"><span id="npv"></span></div>
+    <div class="row"><label>Starting difference</label><input type="range" id="eps" min="-9" max="-1" step="1" value="-6"><span id="epsv"></span></div>
+    <div class="row"><label>Speed</label><input type="range" id="spd" min="0.25" max="3" step="0.25" value="1"><span id="spdv"></span></div>
+    <div class="cards">
+      <div class="card"><div class="k">Time</div><div class="v" id="cT">0 s</div></div>
+      <div class="card"><div class="k">Gap between first two</div><div class="v" id="cD">–</div></div>
+      <div class="card"><div class="k">Gap doubles every</div><div class="v" id="cL">–</div></div>
+      <div class="card"><div class="k">Prediction fails after</div><div class="v" id="cP">–</div></div>
+      <div class="card"><div class="k">Energy change (accuracy check)</div><div class="v" id="cE">–</div></div>
+    </div>
+    <h3 style="font-size:15px;margin:18px 0 4px">How fast the pendulums drift apart</h3>
+    <svg id="gap" width="100%" viewBox="0 0 680 200" role="img" aria-label="Gap between the first two pendulums over time, log scale">
+      <line x1="56" y1="170" x2="660" y2="170" stroke="var(--b)"/><line x1="56" y1="10" x2="56" y2="170" stroke="var(--b)"/>
+      <g id="gTicks"></g>
+      <line id="gFit" stroke="var(--t)" stroke-dasharray="4 3" stroke-width="1"/>
+      <polyline id="gLine" fill="none" stroke="#E8593C" stroke-width="2"/>
+      <text class="ts" x="358" y="194" text-anchor="middle">Time (seconds)</text>
+    </svg>
+    <p class="note">The gap uses a log scale: each grid line up is 10× bigger. A straight rising line means the gap multiplies by the same factor every second. That's exponential growth, the signature of chaos. In the gentle swing the line stays nearly flat: no chaos.</p>
+  </div>
+
+  <h2>What to notice</h2>
+  <ol>
+    <li><strong>Big swing:</strong> the pendulums start a millionth of a degree apart and move as one for several seconds. Then they suddenly split and do completely different things.</li>
+    <li><strong>Make the start more precise.</strong> Drop the starting difference from 10⁻⁶ to 10⁻⁹ degrees. That's 1,000 times more precise, but it only buys a few more seconds before they split. Every extra digit of precision adds the same small amount of time.</li>
+    <li><strong>Gentle swing:</strong> the gap barely grows and the motion stays predictable. Chaos needs enough energy.</li>
+  </ol>
+  <h2>Why it matters</h2>
+  <p>This is <strong>sensitive dependence on initial conditions</strong>, popularly called the butterfly effect. Nothing here is random: the same start always gives the same motion. But any tiny uncertainty grows exponentially, so long-term prediction is impossible in practice. The weather is chaotic in the same way, which is why forecasts beyond about two weeks aren't reliable, however good the computers get.</p>
+  <h2>What the simulation does</h2>
+  <p>Two equal masses on light rods 1 m long, under normal gravity (9.81 m/s²) with no friction. It solves the exact equations of motion with the 4th-order Runge–Kutta method using steps of 0.5 ms. The energy card checks the accuracy: energy should stay constant, so a tiny change there means the calculation is trustworthy. The gap is the distance between the first two pendulums in angle and angular speed together. "Gap doubles every" is worked out from the slope of the straight part of the graph, and "Prediction fails" is when the gap reaches 0.5.</p>
+
+  <footer>Part of <a href="../../">Science Lab</a> by <a href="../../../">Kalpaka Studio</a>.</footer>
+</div>
+<script>
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg',G=9.81,DT=0.0005,TMAX=40;
+const COLS=['#E8593C','#378ADD','#1D9E75','#EF9F27','#7F77DD','#D4537E'];
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e}
+let P=[],time=0,playing=true,gapLog=[],E0=0,failT=null;
+// state: [th1, th2, w1, w2], m1=m2=1, l1=l2=1
+function deriv(s){const[a,b,w1,w2]=s,d=a-b,den=3-Math.cos(2*d);
+ const a1=(-G*3*Math.sin(a)-G*Math.sin(a-2*b)-2*Math.sin(d)*(w2*w2+w1*w1*Math.cos(d)))/den;
+ const a2=(2*Math.sin(d)*(w1*w1*2+G*2*Math.cos(a)+w2*w2*Math.cos(d)))/den;return[w1,w2,a1,a2]}
+function rk4(s,h){const k1=deriv(s),s2=s.map((v,i)=>v+h/2*k1[i]),k2=deriv(s2),s3=s.map((v,i)=>v+h/2*k2[i]),k3=deriv(s3),s4=s.map((v,i)=>v+h*k3[i]),k4=deriv(s4);
+ return s.map((v,i)=>v+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]))}
+function energy(s){const[a,b,w1,w2]=s;return 0.5*2*w1*w1+0.5*w2*w2+w1*w2*Math.cos(a-b)-2*G*Math.cos(a)-G*Math.cos(b)}
+function gap(s1,s2){const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));return Math.hypot(wrap(s1[0]-s2[0]),wrap(s1[1]-s2[1]),(s1[2]-s2[2])*0.3,(s1[3]-s2[3])*0.3)}
+function restart(){const a=(+$('ang').value)*Math.PI/180,eps=Math.pow(10,+$('eps').value)*Math.PI/180,n=+$('np').value;
+ P=[];for(let i=0;i<n;i++)P.push({s:[a+i*eps,a+i*eps,0,0],trail:[]});time=0;gapLog=[];failT=null;E0=energy(P[0].s);
+ $('angv').textContent=$('ang').value+'°';$('npv').textContent=n;$('epsv').textContent='10^'+$('eps').value+'°';
+ document.querySelectorAll('#pre button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===$('ang').value));drawGap();cards()}
+function tip(s){const x1=Math.sin(s[0]),y1=Math.cos(s[0]);return[[x1,y1],[x1+Math.sin(s[1]),y1+Math.cos(s[1])]]}
+function advance(sec){const steps=Math.round(sec/DT);for(let k=0;k<steps;k++){for(const p of P)p.s=rk4(p.s,DT);time+=DT;
+  if(k%40===0){const g=gap(P[0].s,P[1].s);gapLog.push([time,g]);if(failT===null&&g>0.5)failT=time}}
+ for(const p of P){p.trail.push(tip(p.s)[1]);if(p.trail.length>260)p.trail.shift()}}
+function draw(){const c=$('pend'),g=c.getContext('2d'),S=600,sc=135,ox=S/2,oy=S/2-10,cs=getComputedStyle(document.documentElement);g.clearRect(0,0,S,S);
+ g.fillStyle=cs.getPropertyValue('--t');g.beginPath();g.arc(ox,oy,4,0,7);g.fill();
+ P.forEach((p,i)=>{const col=COLS[i%COLS.length];if($('trails').checked&&p.trail.length>1){g.strokeStyle=col;g.globalAlpha=.45;g.lineWidth=1.5;g.beginPath();p.trail.forEach((q,j)=>{const X=ox+q[0]*sc,Y=oy+q[1]*sc;j?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke();g.globalAlpha=1}
+  const[b1,b2]=tip(p.s);g.strokeStyle=col;g.lineWidth=3;g.globalAlpha=.9;g.beginPath();g.moveTo(ox,oy);g.lineTo(ox+b1[0]*sc,oy+b1[1]*sc);g.lineTo(ox+b2[0]*sc,oy+b2[1]*sc);g.stroke();g.globalAlpha=1;
+  g.fillStyle=col;[b1,b2].forEach(b=>{g.beginPath();g.arc(ox+b[0]*sc,oy+b[1]*sc,9,0,7);g.fill()})})}
+// Fit the straight (exponential) part: from 100x the starting gap up to 0.05
+function lyap(){const g0=gapLog.length?gapLog[0][1]:0;const pts=gapLog.filter(([t,g])=>g>Math.max(g0*20,1e-11)&&g<0.05);if(pts.length<8)return null;
+ let sx=0,sy=0,sxx=0,sxy=0;pts.forEach(([t,g])=>{const y=Math.log(g);sx+=t;sy+=y;sxx+=t*t;sxy+=t*y});const n=pts.length,sl=(n*sxy-sx*sy)/(n*sxx-sx*sx),ic=(sy-sl*sx)/n;return{sl,ic,t0:pts[0][0],t1:pts[n-1][0]}}
+function drawGap(){const X=t=>56+t/TMAX*604,Y=g=>170-(Math.log10(Math.max(g,1e-12))+12)/13*160;
+ const tk=$('gTicks');tk.innerHTML='';for(let e=-12;e<=1;e+=2){el('line',{x1:56,y1:Y(10**e),x2:660,y2:Y(10**e),stroke:'var(--b)','stroke-width':.4},tk);const t=el('text',{x:50,y:Y(10**e)+4,class:'ts','text-anchor':'end'},tk);t.textContent='10^'+e}
+ for(let s=0;s<=TMAX;s+=5){const t=el('text',{x:X(s),y:184,class:'ts','text-anchor':'middle'},tk);t.textContent=s}
+ $('gLine').setAttribute('points',gapLog.filter(([t])=>t<=TMAX).map(([t,g])=>X(t).toFixed(1)+','+Y(g).toFixed(1)).join(' '));
+ const f=lyap();if(f){$('gFit').setAttribute('x1',X(f.t0));$('gFit').setAttribute('x2',X(f.t1));$('gFit').setAttribute('y1',Y(Math.exp(f.ic+f.sl*f.t0)));$('gFit').setAttribute('y2',Y(Math.exp(f.ic+f.sl*f.t1)))}else{['x1','x2','y1','y2'].forEach(a=>$('gFit').setAttribute(a,0))}}
+function cards(){$('cT').textContent=time.toFixed(1)+' s';const g=P.length>1?gap(P[0].s,P[1].s):0;$('cD').textContent=g<1e-3?g.toExponential(1):g.toFixed(3);
+ const f=lyap();$('cL').textContent=f&&f.sl>0.05?(Math.LN2/f.sl).toFixed(2)+' s':time<3?'measuring…':'barely grows';
+ $('cP').textContent=failT!==null?failT.toFixed(1)+' s':time>=TMAX?'not within '+TMAX+' s':'not yet';
+ const dE=Math.abs(energy(P[0].s)-E0)/Math.abs(2*G+G);$('cE').textContent=(dE*100).toExponential(1)+'%'}
+let last=performance.now(),fr=0;
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(playing&&time<TMAX)advance(dt*(+$('spd').value));draw();if(++fr%6===0){drawGap();cards()}requestAnimationFrame(loop)}
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play'};
+$('restart').onclick=restart;['ang','np','eps'].forEach(id=>$(id).oninput=restart);
+$('spd').oninput=()=>{$('spdv').textContent=$('spd').value+'×'};$('spd').oninput();
+document.querySelectorAll('#pre button').forEach(b=>b.onclick=()=>{$('ang').value=b.dataset.a;restart()});
+restart();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Galton board</title>
+  <meta name="description" content="Drop balls through rows of pegs. Each bounce is a coin toss, yet together they pile up into a bell curve.">
+  <link rel="stylesheet" href="../../shared/lab.css">
+<style>
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;font-size:13px;color:var(--text-secondary)}
+.row{display:flex;align-items:center;gap:12px;margin:4px 0;font-size:13px;color:var(--text-secondary)}
+.row label{min-width:150px}.row input{flex:1;min-width:0}.row span{min-width:70px;text-align:right;color:var(--text-primary);font-weight:500}
+@media (max-width:520px){.row{gap:8px}.row label{min-width:0;flex:0 0 110px;font-size:12px}.row span{min-width:0;flex:0 0 58px;font-size:12px}}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}
+.card{background:var(--bg-neutral);border-radius:var(--radius);padding:.75rem 1rem}
+.card .k{font-size:12px;color:var(--text-secondary)}.card .v{font-size:16px;font-weight:500;color:var(--text-primary)}
+canvas#board{width:100%;aspect-ratio:5/4;border-radius:8px;background:var(--bg2);border:1px solid var(--border);display:block}
+.note{font-size:13px;margin:6px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb"><a href="../../">Science Lab</a> / Maths</div>
+  <h1>Galton board</h1>
+  <p class="lede">Each ball hits a row of pegs and bounces left or right at random, like a coin toss at every row. No single ball is predictable, but thousands of them always pile up into the same bell-shaped curve.</p>
+
+  <div class="panel">
+    <canvas id="board" width="800" height="640" aria-label="Galton board with falling balls and bins"></canvas>
+    <div class="ctl">
+      <button id="play">Play</button>
+      <button id="one">Drop 1</button>
+      <button id="k1">+1,000 instantly</button>
+      <button id="k10">+10,000 instantly</button>
+      <button id="reset">Reset</button>
+      <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="bell" checked>Show bell curve</label>
+    </div>
+    <div class="row"><label>Rows of pegs</label><input type="range" id="rows" min="2" max="20" step="1" value="12"><span id="rowsv"></span></div>
+    <div class="row"><label>Chance of bouncing right</label><input type="range" id="p" min="0.05" max="0.95" step="0.05" value="0.5"><span id="pv"></span></div>
+    <div class="row"><label>Drop rate</label><input type="range" id="rate" min="1" max="60" step="1" value="12"><span id="ratev"></span></div>
+    <div class="cards">
+      <div class="card"><div class="k">Balls</div><div class="v" id="cN">0</div></div>
+      <div class="card"><div class="k">Average bin (measured)</div><div class="v" id="cM">–</div></div>
+      <div class="card"><div class="k">Average bin (theory n·p)</div><div class="v" id="cMt">–</div></div>
+      <div class="card"><div class="k">Spread σ (measured / theory)</div><div class="v" id="cS">–</div></div>
+      <div class="card"><div class="k">Fit to theory (χ²/dof)</div><div class="v" id="cX">–</div></div>
+    </div>
+    <p class="note">Dots: the exact probability for each bin (the binomial distribution). Line: the smooth bell curve (normal distribution) with the same average and spread. A χ²/dof near 1 means the balls match the dots as well as randomness allows.</p>
+  </div>
+
+  <h2>What to notice</h2>
+  <ol>
+    <li><strong>One ball tells you nothing.</strong> Drop balls one at a time: each lands somewhere hard to guess.</li>
+    <li><strong>The shape appears.</strong> Press +1,000 a few times. The heap grows into a bell, highest in the middle, because there are many more left-right mixtures that end near the middle than ones that end at the edges.</li>
+    <li><strong>More rows, smoother bell.</strong> With 2 rows the shape is a triangle. With 20 it's almost exactly the bell curve. This is the <strong>central limit theorem</strong>: add up many small random effects and you get a bell curve, whatever the effects are.</li>
+    <li><strong>Tilt the board.</strong> Change the chance of bouncing right. The bell shifts and narrows, but stays bell-shaped. Heights of people, measurement errors and exam scores often look like this for the same reason.</li>
+  </ol>
+  <h2>The maths</h2>
+  <p>A ball that bounces right k times out of n lands in bin k. The chance is C(n, k) · p<sup>k</sup> · (1 − p)<sup>n−k</sup>, where C(n, k) counts the different paths to that bin: that's Pascal's triangle. The average bin is n·p and the spread is σ = √(n·p·(1 − p)). Francis Galton built the first board in 1873.</p>
+
+  <footer>Part of <a href="../../">Science Lab</a> by <a href="../../../">Kalpaka Studio</a>.</footer>
+</div>
+<script>
+const $=i=>document.getElementById(i),W=800,Hh=640;
+let n=12,p=0.5,bins=[],balls=[],total=0,playing=false,acc=0,last=performance.now();
+const C=(n,k)=>{let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return r};
+const pmf=k=>C(n,k)*Math.pow(p,k)*Math.pow(1-p,n-k);
+function geo(){const top=70,bottom=330,sp=Math.min(36,(W-80)/(n+1)),dy=n>1?Math.min(sp*0.9,(bottom-top)/(n-1)):0;return{top,sp,dy,binTop:top+(n-1)*dy+40,binW:sp}}
+function pegX(r,i,g){return W/2+(i-r/2)*g.sp}
+function dropOne(){const path=[];let k=0;for(let r=0;r<n;r++){const right=Math.random()<p;path.push(right);if(right)k++}return{path,k}}
+function launch(){const d=dropOne();balls.push({...d,t:0})}
+function land(k){bins[k]++;total++}
+function instant(m){for(let i=0;i<m;i++)land(dropOne().k);stats()}
+function reset(){n=+$('rows').value;p=+$('p').value;bins=new Array(n+1).fill(0);balls=[];total=0;$('rowsv').textContent=n;$('pv').textContent=p.toFixed(2);stats()}
+function draw(){const c=$('board'),g=c.getContext('2d'),cs=getComputedStyle(document.documentElement),G=geo();g.clearRect(0,0,W,Hh);
+ const ink=cs.getPropertyValue('--t').trim()||'#888',faint=cs.getPropertyValue('--b').trim()||'#ccc',txt=cs.getPropertyValue('--text-secondary').trim()||'#666';
+ // funnel
+ g.strokeStyle=ink;g.lineWidth=2;g.beginPath();g.moveTo(W/2-60,10);g.lineTo(W/2-10,G.top-28);g.moveTo(W/2+60,10);g.lineTo(W/2+10,G.top-28);g.stroke();
+ // pegs
+ g.fillStyle=ink;for(let r=0;r<n;r++)for(let i=0;i<=r;i++){g.beginPath();g.arc(pegX(r,i,G),G.top+r*G.dy,3.2,0,7);g.fill()}
+ // bins
+ const bx=k=>W/2+(k-n/2)*G.sp,bTop=G.binTop,bBot=Hh-30,maxH=bBot-bTop-10;
+ g.strokeStyle=faint;g.lineWidth=1;for(let k=0;k<=n+1;k++){const x=W/2+(k-.5-n/2)*G.sp;g.beginPath();g.moveTo(x,bTop);g.lineTo(x,bBot);g.stroke()}
+ g.beginPath();g.moveTo(W/2+(-.5-n/2)*G.sp,bBot);g.lineTo(W/2+(n+.5-n/2)*G.sp,bBot);g.stroke();
+ const mx=Math.max(1,...bins,...(total?bins.map((_,k)=>pmf(k)*total):[1]));
+ g.fillStyle='rgba(227,171,69,.85)';bins.forEach((v,k)=>{if(!v)return;const h=v/mx*maxH;g.fillRect(bx(k)-G.sp/2+2,bBot-h,G.sp-4,h)});
+ if(total){g.fillStyle=ink;bins.forEach((_,k)=>{const h=pmf(k)*total/mx*maxH;g.beginPath();g.arc(bx(k),bBot-h,3,0,7);g.fill()});
+  if($('bell').checked&&p>0&&p<1){const mu=n*p,s=Math.sqrt(n*p*(1-p));g.strokeStyle='#7F77DD';g.lineWidth=2;g.beginPath();for(let x=-.5;x<=n+.5;x+=0.05){const y=Math.exp(-((x-mu)**2)/(2*s*s))/(s*Math.sqrt(2*Math.PI))*total,X=W/2+(x-n/2)*G.sp,Y=bBot-Math.min(y/mx*maxH,maxH+10);x<=-.45?g.moveTo(X,Y):g.lineTo(X,Y)}g.stroke()}}
+ g.fillStyle=txt;g.font='20px system-ui,sans-serif';g.textAlign='center';bins.forEach((_,k)=>{if(n>12&&k%2)return;g.fillText(k,bx(k),bBot+22)});g.textAlign='left';g.fillText('Bin = bounces to the right',12,28);
+ // balls in flight
+ g.fillStyle='#E8593C';for(const b of balls){const pos=ballPos(b,G);g.beginPath();g.arc(pos[0],pos[1],5,0,7);g.fill()}}
+function ballPos(b,G){const seg=b.t;// seg in [0, n+1]: 0..1 funnel to first peg, then one unit per row
+ if(seg<1)return[W/2,G.top-28+seg*(28-6)];const r=Math.min(n-1,Math.floor(seg-1)),f=seg-1-r;let k=0;for(let i=0;i<r;i++)if(b.path[i])k++;
+ const x0=pegX(r,k,G),x1=r+1<n?pegX(r+1,k+(b.path[r]?1:0),G):W/2+((k+(b.path[r]?1:0))-n/2)*G.sp,y0=G.top+r*G.dy-6,y1=r+1<n?G.top+(r+1)*G.dy-6:G.binTop;
+ const bounce=Math.sin(f*Math.PI)*-(G.dy*0.35);return[x0+(x1-x0)*f,y0+(y1-y0)*f+bounce]}
+function stats(){$('cN').textContent=total.toLocaleString();$('cMt').textContent=(n*p).toFixed(2);
+ if(!total){$('cM').textContent='–';$('cS').textContent='– / '+Math.sqrt(n*p*(1-p)).toFixed(2);$('cX').textContent='–';return}
+ let m=0;bins.forEach((v,k)=>m+=v*k);m/=total;let v2=0;bins.forEach((v,k)=>v2+=v*(k-m)**2);v2/=total;
+ $('cM').textContent=m.toFixed(2);$('cS').textContent=Math.sqrt(v2).toFixed(2)+' / '+Math.sqrt(n*p*(1-p)).toFixed(2);
+ let chi=0,dof=0;bins.forEach((v,k)=>{const e=pmf(k)*total;if(e>=5){chi+=(v-e)**2/e;dof++}});$('cX').textContent=total<200||dof<2?'needs more balls':(chi/(dof-1)).toFixed(2)}
+function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+ if(playing){acc+=(+$('rate').value)*dt;while(acc>=1){acc--;launch()}}
+ const speed=6;for(let i=balls.length-1;i>=0;i--){balls[i].t+=dt*speed;if(balls[i].t>=n+1){land(balls[i].k);balls.splice(i,1);stats()}}
+ draw();requestAnimationFrame(loop)}
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play'};
+$('one').onclick=launch;$('k1').onclick=()=>instant(1000);$('k10').onclick=()=>instant(10000);
+$('reset').onclick=reset;$('rows').oninput=reset;$('p').oninput=reset;$('bell').onchange=draw;
+$('rate').oninput=()=>{$('ratev').textContent=$('rate').value+' /s'};$('rate').oninput();
+reset();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

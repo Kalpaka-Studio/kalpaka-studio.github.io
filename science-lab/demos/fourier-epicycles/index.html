@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fourier epicycles</title>
+  <meta name="description" content="Draw any closed shape and watch a chain of spinning circles redraw it. Add circles one by one and see how few you need.">
+  <link rel="stylesheet" href="../../shared/lab.css">
+<style>
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;font-size:13px;color:var(--text-secondary)}
+.row{display:flex;align-items:center;gap:12px;margin:4px 0;font-size:13px;color:var(--text-secondary)}
+.row label{min-width:130px}.row input{flex:1;min-width:0}.row span{min-width:70px;text-align:right;color:var(--text-primary);font-weight:500}
+@media (max-width:520px){.row{gap:8px}.row label{min-width:0;flex:0 0 100px;font-size:12px}.row span{min-width:0;flex:0 0 58px;font-size:12px}}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}
+.card{background:var(--bg-neutral);border-radius:var(--radius);padding:.75rem 1rem}
+.card .k{font-size:12px;color:var(--text-secondary)}.card .v{font-size:16px;font-weight:500;color:var(--text-primary)}
+.btns button[aria-pressed="true"]{border-color:var(--accent);background:var(--bg-neutral)}
+canvas#stage{width:100%;aspect-ratio:3/2;border-radius:8px;background:var(--bg2);border:1px solid var(--border);display:block;touch-action:none;cursor:crosshair}
+svg text.ts{font-size:12px;fill:var(--text-secondary)}
+.note{font-size:13px;margin:6px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb"><a href="../../">Science Lab</a> / Maths</div>
+  <h1>Fourier epicycles</h1>
+  <p class="lede">Any closed drawing can be rebuilt from circles spinning on top of circles. Each circle turns at a whole-number speed. Big slow circles give the rough shape, and small fast ones add the detail. Pick a shape, or draw your own.</p>
+
+  <div class="panel">
+    <div class="ctl btns" id="shapes"><span>Shape</span>
+      <button data-s="heart" aria-pressed="true">Heart</button>
+      <button data-s="star">Star</button>
+      <button data-s="square">Square</button>
+      <button data-s="eight">Figure eight</button>
+      <button data-s="draw">Draw your own</button>
+    </div>
+    <canvas id="stage" width="900" height="600" aria-label="Spinning circles redrawing the shape"></canvas>
+    <p class="note" id="hint"></p>
+    <div class="row"><label>Number of circles</label><input type="range" id="k" min="1" max="256" step="1" value="12"><span id="kv"></span></div>
+    <div class="row"><label>Speed</label><input type="range" id="spd" min="1" max="100" step="1" value="35"><span id="spdv"></span></div>
+    <div class="ctl">
+      <button id="play">Pause</button>
+      <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="showCircles" checked>Show circles</label>
+      <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="showOrig" checked>Show original</label>
+    </div>
+    <div class="cards">
+      <div class="card"><div class="k">Circles used</div><div class="v" id="cK">–</div></div>
+      <div class="card"><div class="k">Average error</div><div class="v" id="cErr">–</div></div>
+      <div class="card"><div class="k">Share of the shape's "energy" captured</div><div class="v" id="cEn">–</div></div>
+    </div>
+
+    <h3 style="font-size:15px;margin:18px 0 4px">Circle sizes by speed</h3>
+    <svg id="spec" width="100%" viewBox="0 0 680 170" role="img" aria-label="Radius of each circle by its spinning speed">
+      <line x1="30" y1="140" x2="660" y2="140" stroke="var(--b)"/>
+      <g id="bars"></g>
+      <text class="ts" x="345" y="164" text-anchor="middle">Turns per loop (negative = clockwise)</text>
+      <g id="ticks"></g>
+    </svg>
+    <p class="note">Each bar is one circle: its height is the radius, its position the speed. Gold bars are the circles currently in use (always the biggest ones). Most shapes need only a few big circles; the rest are tiny.</p>
+    <h3 style="font-size:15px;margin:18px 0 4px">How the error shrinks</h3>
+    <svg id="errPlot" width="100%" viewBox="0 0 680 170" role="img" aria-label="Error against the number of circles">
+      <line x1="50" y1="140" x2="660" y2="140" stroke="var(--b)"/><line x1="50" y1="12" x2="50" y2="140" stroke="var(--b)"/>
+      <polyline id="errLine" fill="none" stroke="#7F77DD" stroke-width="2"/>
+      <circle id="errDot" r="4" fill="#e3ab45"/>
+      <g id="errTicks"></g>
+      <text class="ts" x="355" y="164" text-anchor="middle">Number of circles (log scale)</text>
+    </svg>
+  </div>
+
+  <h2>What's going on</h2>
+  <p>Think of the drawing as a point travelling once around the shape. Joseph Fourier's idea (1807) is that any such repeating motion is a sum of simple circular motions: one circle that turns once per loop, one that turns twice, three times, and so on, in both directions. The <strong>Fourier transform</strong> works out how big each circle must be and where it starts.</p>
+  <p>Smooth shapes need very few circles. Sharp corners, like the square's, need many small fast circles, which is why the error falls more slowly for them. The same maths compresses music (MP3) and photos (JPEG): keep the big circles, drop the tiny ones.</p>
+  <h2>What the simulation does</h2>
+  <p>The outline is resampled into 256 evenly spaced points, treated as complex numbers z, and put through a discrete Fourier transform, c<sub>k</sub> = (1/256) Σ z<sub>j</sub> e<sup>−2πikj/256</sup>. The circles are sorted by radius |c<sub>k</sub>|, and the first N of them are chained tip to tail. With all 256 circles the drawing is reproduced exactly.</p>
+
+  <footer>Part of <a href="../../">Science Lab</a> by <a href="../../../">Kalpaka Studio</a>.</footer>
+</div>
+<script>
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg',NP=256,CW=900,CH=600;
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e}
+let shape='heart',pts=[],coef=[],t=0,playing=true,drawing=false,raw=[],errCurve=[];
+// ---------- shapes ----------
+function poly(vs,n){const out=[];const per=[];let L=0;for(let i=0;i<vs.length;i++){const a=vs[i],b=vs[(i+1)%vs.length];const d=Math.hypot(b[0]-a[0],b[1]-a[1]);per.push(d);L+=d}
+ for(let i=0;i<vs.length;i++){const a=vs[i],b=vs[(i+1)%vs.length],m=Math.max(2,Math.round(n*per[i]/L));for(let j=0;j<m;j++)out.push([a[0]+(b[0]-a[0])*j/m,a[1]+(b[1]-a[1])*j/m])}return out}
+function preset(s){const P=[];if(s==='heart'){for(let i=0;i<600;i++){const u=i/600*2*Math.PI;P.push([16*Math.sin(u)**3*14,-(13*Math.cos(u)-5*Math.cos(2*u)-2*Math.cos(3*u)-Math.cos(4*u))*14])}}
+ else if(s==='star'){const v=[];for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?95:230;v.push([r*Math.cos(a),r*Math.sin(a)])}return poly(v,600)}
+ else if(s==='square')return poly([[-180,-180],[180,-180],[180,180],[-180,180]],600);
+ else if(s==='eight'){for(let i=0;i<600;i++){const u=i/600*2*Math.PI;P.push([300*Math.sin(u),220*Math.sin(u)*Math.cos(u)])}}return P}
+// Resample a closed path to NP points evenly spaced along its length
+function resample(P){const L=[0];for(let i=1;i<=P.length;i++){const a=P[i-1],b=P[i%P.length];L.push(L[i-1]+Math.hypot(b[0]-a[0],b[1]-a[1]))}const tot=L[P.length],out=[];let j=0;
+ for(let k=0;k<NP;k++){const s=k/NP*tot;while(L[j+1]<s)j++;const a=P[j],b=P[(j+1)%P.length],f=(s-L[j])/((L[j+1]-L[j])||1);out.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f])}return out}
+function dft(z){const c=[];for(let k=-NP/2;k<NP/2;k++){let re=0,im=0;for(let j=0;j<NP;j++){const a=-2*Math.PI*k*j/NP,x=z[j][0],y=z[j][1];re+=x*Math.cos(a)-y*Math.sin(a);im+=x*Math.sin(a)+y*Math.cos(a)}c.push({k,re:re/NP,im:im/NP,r:Math.hypot(re,im)/NP})}
+ c.sort((a,b)=>b.r-a.r);return c}
+function evalAt(K,tt){let x=0,y=0;for(let i=0;i<K;i++){const c=coef[i],a=2*Math.PI*c.k*tt;x+=c.re*Math.cos(a)-c.im*Math.sin(a);y+=c.re*Math.sin(a)+c.im*Math.cos(a)}return[x,y]}
+function errorFor(K){let s=0;for(let j=0;j<NP;j++){const p=evalAt(K,j/NP);s+=(p[0]-pts[j][0])**2+(p[1]-pts[j][1])**2}return Math.sqrt(s/NP)}
+function size(){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of pts){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}return Math.hypot(x1-x0,y1-y0)}
+function load(P){pts=resample(P);coef=dft(pts);t=0;trail=[];const ks=[];for(let K=1;K<=NP;K=K<8?K+1:Math.ceil(K*1.25))ks.push(K);if(ks[ks.length-1]!==NP)ks.push(NP);const sz=size();errCurve=ks.map(K=>[K,errorFor(K)/sz*100]);drawSpec();drawErr();stats()}
+// ---------- drawing ----------
+let trail=[];
+function K(){return +$('k').value}
+function frame(){const c=$('stage'),g=c.getContext('2d');const cs=getComputedStyle(document.documentElement);g.clearRect(0,0,CW,CH);
+ if(drawing){g.strokeStyle=cs.getPropertyValue('--accent');g.lineWidth=3;g.beginPath();raw.forEach((p,i)=>i?g.lineTo(p[0]+CW/2,p[1]+CH/2):g.moveTo(p[0]+CW/2,p[1]+CH/2));g.stroke();return}
+ if(!pts.length)return;
+ if($('showOrig').checked){g.strokeStyle=cs.getPropertyValue('--b');g.lineWidth=2;g.setLineDash([6,6]);g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0]+CW/2,p[1]+CH/2):g.moveTo(p[0]+CW/2,p[1]+CH/2));g.closePath();g.stroke();g.setLineDash([])}
+ const n=K();let x=CW/2,y=CH/2;const a0=2*Math.PI*t;
+ for(let i=0;i<n;i++){const cf=coef[i],a=a0*cf.k,nx=x+cf.re*Math.cos(a)-cf.im*Math.sin(a),ny=y+cf.re*Math.sin(a)+cf.im*Math.cos(a);
+  if($('showCircles').checked&&cf.r>0.4){g.strokeStyle='rgba(127,119,221,.35)';g.lineWidth=1;g.beginPath();g.arc(x,y,cf.r,0,7);g.stroke();g.strokeStyle='rgba(127,119,221,.8)';g.beginPath();g.moveTo(x,y);g.lineTo(nx,ny);g.stroke()}
+  x=nx;y=ny}
+ trail.push([x,y]);if(trail.length>Math.ceil(1/step())+2)trail.shift();
+ g.strokeStyle='#E8593C';g.lineWidth=3;g.beginPath();trail.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();
+ g.fillStyle='#E8593C';g.beginPath();g.arc(x,y,5,0,7);g.fill()}
+const step=()=>(+$('spd').value)/12000;
+function loop(){if(playing&&!drawing){t+=step();if(t>=1)t-=1}frame();requestAnimationFrame(loop)}
+function drawSpec(){const g=$('bars');g.innerHTML='';const n=K(),used=new Set(coef.slice(0,n).map(c=>c.k)),mx=Math.max(...coef.filter(c=>c.k!==0).map(c=>c.r));const show=coef.filter(c=>Math.abs(c.k)<=40&&c.k!==0);
+ show.forEach(c=>{const x=345+c.k*7.6,h=Math.min(1,c.r/mx)*120;el('rect',{x:(x-2.6).toFixed(1),y:(140-h).toFixed(1),width:5.2,height:Math.max(.6,h).toFixed(1),fill:used.has(c.k)?'#e3ab45':'var(--b)'},g)});
+ const tk=$('ticks');tk.innerHTML='';[-40,-20,0,20,40].forEach(k=>{const t=el('text',{x:345+k*7.6,y:152,class:'ts','text-anchor':'middle'},tk);t.textContent=k})}
+function drawErr(){const X=K=>50+Math.log(K)/Math.log(NP)*610,mx=Math.max(...errCurve.map(e=>e[1])),Y=e=>140-Math.log10(Math.max(e,1e-3)/1e-3)/Math.log10(Math.max(mx,1)/1e-3)*125;
+ $('errLine').setAttribute('points',errCurve.map(([k,e])=>X(k).toFixed(1)+','+Y(e).toFixed(1)).join(' '));
+ const tk=$('errTicks');tk.innerHTML='';[1,2,5,10,20,50,100,256].forEach(k=>{const t=el('text',{x:X(k),y:152,class:'ts','text-anchor':'middle'},tk);t.textContent=k});
+ [[mx,mx.toFixed(0)+'%'],[1,'1%'],[0.01,'0.01%']].forEach(([e,lab])=>{if(e>mx)return;const t=el('text',{x:44,y:Y(e)+4,class:'ts','text-anchor':'end'},tk);t.textContent=lab});
+ const n=K(),e=errorFor(n)/size()*100;$('errDot').setAttribute('cx',X(n));$('errDot').setAttribute('cy',Y(e))}
+function stats(){const n=K(),e=errorFor(n)/size()*100;$('kv').textContent=n;$('cK').textContent=n+' of '+NP;$('cErr').textContent=e<0.001?'≈ 0 (exact)':e.toFixed(e<1?3:1)+'% of its size';
+ let tot=0,part=0;coef.forEach((c,i)=>{if(c.k===0)return;tot+=c.r*c.r;if(i<n)part+=c.r*c.r});$('cEn').textContent=(100*part/tot).toFixed(part/tot>0.999?3:1)+'%'}
+function setShape(s){shape=s;document.querySelectorAll('#shapes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===s));
+ if(s==='draw'){pts=[];coef=[];$('hint').textContent='Draw one closed shape in the box with your mouse or finger. It joins up automatically when you let go.';return}
+ $('hint').textContent='';load(preset(s))}
+function canvasPos(e){const r=$('stage').getBoundingClientRect();return[(e.clientX-r.left)/r.width*CW-CW/2,(e.clientY-r.top)/r.height*CH-CH/2]}
+$('stage').addEventListener('pointerdown',e=>{if(shape!=='draw')setShape('draw');drawing=true;raw=[canvasPos(e)];$('stage').setPointerCapture(e.pointerId)});
+$('stage').addEventListener('pointermove',e=>{if(!drawing)return;const p=canvasPos(e),q=raw[raw.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>2)raw.push(p)});
+$('stage').addEventListener('pointerup',()=>{if(!drawing)return;drawing=false;if(raw.length<10){$('hint').textContent='That was very short. Try drawing a bigger shape.';return}
+ const cx=raw.reduce((a,p)=>a+p[0],0)/raw.length,cy=raw.reduce((a,p)=>a+p[1],0)/raw.length;load(raw.map(p=>[p[0]-cx,p[1]-cy]));$('hint').textContent='Your drawing, rebuilt from circles. Draw again to replace it.'});
+document.querySelectorAll('#shapes button').forEach(b=>b.onclick=()=>setShape(b.dataset.s));
+$('k').oninput=()=>{trail=[];if(coef.length){drawSpec();drawErr();stats()}};
+$('spd').oninput=()=>{$('spdv').textContent=$('spd').value};$('spd').oninput();
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play'};
+setShape('heart');requestAnimationFrame(loop);
+</script>
+</body>
+</html>
