@@ -38,12 +38,16 @@ svg text.ts{font-size:12px;fill:var(--text-secondary)}
     </div>
     <canvas id="stage" width="900" height="600" aria-label="Spinning circles redrawing the shape"></canvas>
     <p class="note" id="hint"></p>
+    <div class="ctl" id="drawTools" style="display:none">
+      <button id="undo">Undo last stroke</button>
+      <button id="clearDraw">Clear drawing</button>
+    </div>
     <div class="ctl btns" id="joinRow"><span>Open drawings</span>
       <button data-j="line" aria-pressed="true">Join with a straight line</button>
       <button data-j="retrace">Go back along the drawing</button>
       <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="fade" checked>Make the joining part see-through</label>
     </div>
-    <div class="row"><label>Number of circles</label><input type="range" id="k" min="1" max="256" step="1" value="12"><span id="kv"></span></div>
+    <div class="row"><label>Number of circles</label><input type="range" id="k" min="1" max="512" step="1" value="12"><span id="kv"></span></div>
     <div class="row"><label>Speed</label><input type="range" id="spd" min="1" max="100" step="1" value="35"><span id="spdv"></span></div>
     <div class="ctl">
       <button id="play">Pause</button>
@@ -77,20 +81,22 @@ svg text.ts{font-size:12px;fill:var(--text-secondary)}
 
   <h2>What's going on</h2>
   <p>Think of the drawing as a point travelling once around the shape. Joseph Fourier's idea (1807) is that any such repeating motion is a sum of simple circular motions: one circle that turns once per loop, one that turns twice, three times, and so on, in both directions. The <strong>Fourier transform</strong> works out how big each circle must be and where it starts.</p>
-  <p>The circles always trace a closed loop, because they come back to where they started after one turn. An open drawing, like a signature or a spiral, is first turned into a loop by adding a joining part, which is drawn see-through so the result looks like your original stroke. Joining with a straight line adds two sharp corners. Going back along the drawing has no corners, but the loop becomes twice as long, so the circles have more to draw. Which works better depends on the shape: for the wave, going back wins; for the long spiral, the straight line wins. Try both and watch the error card.</p>
+  <p>The circles always trace a closed loop, because they come back to where they started after one turn. An open drawing, like a spiral, is first turned into a loop by adding a joining part, which is drawn see-through so the result looks like your original stroke. A drawing made of several separate strokes, like a signature, works the same way: one see-through line runs from the end of each stroke to the start of the next, and a last one runs back to the very first stroke, so the whole drawing becomes one loop. A single tap makes a dot. Joining with a straight line adds two sharp corners. Going back along the drawing has no corners, but the loop becomes twice as long, so the circles have more to draw. Which works better depends on the shape: for the wave, going back wins; for the long spiral, the straight line wins. Try both and watch the error card.</p>
   <p>Smooth shapes need very few circles. Sharp corners, like the square's, need many small fast circles, which is why the error falls more slowly for them. The same maths compresses music (MP3) and photos (JPEG): keep the big circles, drop the tiny ones.</p>
   <h2>What the simulation does</h2>
-  <p>The outline is resampled into 256 evenly spaced points, treated as complex numbers z, and put through a discrete Fourier transform, c<sub>k</sub> = (1/256) Σ z<sub>j</sub> e<sup>−2πikj/256</sup>. The circles are sorted by radius |c<sub>k</sub>|, and the first N of them are chained tip to tail. With all 256 circles the drawing is reproduced exactly.</p>
+  <p>The outline (including any see-through joins) is resampled into 512 evenly spaced points, treated as complex numbers z, and put through a discrete Fourier transform, c<sub>k</sub> = (1/512) Σ z<sub>j</sub> e<sup>−2πikj/512</sup>. The circles are sorted by radius |c<sub>k</sub>|, and the first N of them are chained tip to tail. With all 512 circles the drawing is reproduced exactly at those points.</p>
 
   <footer>Part of <a href="../../">Science Lab</a> by <a href="../../../">Kalpaka Studio</a>.</footer>
 </div>
 <script>
-const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg',NP=256,CW=900,CH=600;
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg',NP=512,CW=900,CH=600;
 function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e}
 let shape='heart',pts=[],coef=[],t=0,playing=true,drawing=false,raw=[],errCurve=[];
-// For open drawings: fc = fraction of the loop that is the real drawing; the rest (fc..1) is the joining part.
-let fc=1,isOpen=false,joinMode='line',lastP=null;
-const inDrawn=tt=>tt<fc+1e-9;
+// A drawing is a list of strokes. For open drawings, `spans` lists the parts of the loop (0..1)
+// that are real strokes; everything else is a see-through join.
+let spans=[[0,1]],isOpen=false,joinMode='line',lastStrokes=null,userStrokes=[];
+const inDrawn=tt=>spans.some(([a,b])=>tt>=a-1e-9&&tt<=b+1e-9);
+const drawnShare=()=>spans.reduce((s,[a,b])=>s+b-a,0);
 // ---------- shapes ----------
 function poly(vs,n){const out=[];const per=[];let L=0;for(let i=0;i<vs.length;i++){const a=vs[i],b=vs[(i+1)%vs.length];const d=Math.hypot(b[0]-a[0],b[1]-a[1]);per.push(d);L+=d}
  for(let i=0;i<vs.length;i++){const a=vs[i],b=vs[(i+1)%vs.length],m=Math.max(2,Math.round(n*per[i]/L));for(let j=0;j<m;j++)out.push([a[0]+(b[0]-a[0])*j/m,a[1]+(b[1]-a[1])*j/m])}return out}
@@ -113,19 +119,24 @@ function size(){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;pts.forEach((p,j)=>{if(!inDraw
 function bboxDiag(P){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of P){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}return Math.hypot(x1-x0,y1-y0)}
 // A drawing counts as open if its ends are more than 8% of its size apart
 function looksOpen(P){const a=P[0],b=P[P.length-1];return Math.hypot(b[0]-a[0],b[1]-a[1])>0.08*bboxDiag(P)}
-function load(P,open){lastP=P;isOpen=!!open;let Q=P;
- if(isOpen&&joinMode==='retrace')Q=P.concat(P.slice(1,-1).reverse());
- const rs=resample(Q);pts=rs.out;fc=isOpen?rs.L[P.length-1]/rs.tot:1;
+// strokes: array of point lists. Strokes are joined end-to-start by straight see-through lines,
+// and the last stroke joins back to the first (or, in "retrace" mode, the path goes back the way it came).
+function load(strokes,open){lastStrokes=strokes;isOpen=!!open;const fwd=[],idx=[];
+ for(const s of strokes){const a=fwd.length;for(const p of s)fwd.push(p);idx.push([a,fwd.length-1])}
+ const Q=isOpen&&joinMode==='retrace'?fwd.concat(fwd.slice(1,-1).reverse()):fwd;
+ const rs=resample(Q);pts=rs.out;spans=isOpen?idx.map(([a,b])=>[rs.L[a]/rs.tot,rs.L[b]/rs.tot]):[[0,1]];
  coef=dft(pts);t=0;trail=[];const ks=[];for(let K=1;K<=NP;K=K<8?K+1:Math.ceil(K*1.25))ks.push(K);if(ks[ks.length-1]!==NP)ks.push(NP);const sz=size();errCurve=ks.map(K=>[K,errorFor(K)/sz*100]);drawSpec();drawErr();stats()}
 // ---------- drawing ----------
 let trail=[];
 function K(){return +$('k').value}
 function frame(){const c=$('stage'),g=c.getContext('2d');const cs=getComputedStyle(document.documentElement);g.clearRect(0,0,CW,CH);
- if(drawing){g.strokeStyle=cs.getPropertyValue('--accent');g.lineWidth=3;g.beginPath();raw.forEach((p,i)=>i?g.lineTo(p[0]+CW/2,p[1]+CH/2):g.moveTo(p[0]+CW/2,p[1]+CH/2));g.stroke();return}
+ const line=(P,close)=>{g.beginPath();P.forEach((p,i)=>i?g.lineTo(p[0]+CW/2,p[1]+CH/2):g.moveTo(p[0]+CW/2,p[1]+CH/2));if(close)g.closePath();g.stroke()};
+ if(drawing){g.strokeStyle=cs.getPropertyValue('--accent');g.lineWidth=3;g.lineCap='round';g.globalAlpha=.45;userStrokes.forEach(s=>line(s));g.globalAlpha=1;line(raw);return}
  if(!pts.length)return;
  const fade=isOpen&&$('fade').checked;
- if($('showOrig').checked&&lastP){g.strokeStyle=cs.getPropertyValue('--b');g.lineWidth=2;g.setLineDash([6,6]);g.beginPath();lastP.forEach((p,i)=>i?g.lineTo(p[0]+CW/2,p[1]+CH/2):g.moveTo(p[0]+CW/2,p[1]+CH/2));if(!isOpen)g.closePath();g.stroke();
-  if(isOpen&&joinMode==='line'){g.globalAlpha=fade?.25:1;g.setLineDash([2,6]);const a=lastP[lastP.length-1],b=lastP[0];g.beginPath();g.moveTo(a[0]+CW/2,a[1]+CH/2);g.lineTo(b[0]+CW/2,b[1]+CH/2);g.stroke();g.globalAlpha=1}
+ if($('showOrig').checked&&lastStrokes){g.strokeStyle=cs.getPropertyValue('--b');g.lineWidth=2;g.setLineDash([6,6]);lastStrokes.forEach(s=>line(s,!isOpen));
+  if(isOpen){g.globalAlpha=fade?.25:1;g.setLineDash([2,6]);const n=lastStrokes.length;
+   for(let i=0;i<n;i++){const a=lastStrokes[i][lastStrokes[i].length-1],b=lastStrokes[(i+1)%n][0];if(joinMode==='retrace'&&i===n-1)break;line([a,b])}g.globalAlpha=1}
   g.setLineDash([])}
  const n=K();let x=CW/2,y=CH/2;const a0=2*Math.PI*t;
  for(let i=0;i<n;i++){const cf=coef[i],a=a0*cf.k,nx=x+cf.re*Math.cos(a)-cf.im*Math.sin(a),ny=y+cf.re*Math.sin(a)+cf.im*Math.cos(a);
@@ -144,24 +155,33 @@ function drawSpec(){const g=$('bars');g.innerHTML='';const n=K(),used=new Set(co
  const tk=$('ticks');tk.innerHTML='';[-40,-20,0,20,40].forEach(k=>{const t=el('text',{x:345+k*7.6,y:152,class:'ts','text-anchor':'middle'},tk);t.textContent=k})}
 function drawErr(){const X=K=>50+Math.log(K)/Math.log(NP)*610,mx=Math.max(...errCurve.map(e=>e[1])),Y=e=>140-Math.log10(Math.max(e,1e-3)/1e-3)/Math.log10(Math.max(mx,1)/1e-3)*125;
  $('errLine').setAttribute('points',errCurve.map(([k,e])=>X(k).toFixed(1)+','+Y(e).toFixed(1)).join(' '));
- const tk=$('errTicks');tk.innerHTML='';[1,2,5,10,20,50,100,256].forEach(k=>{const t=el('text',{x:X(k),y:152,class:'ts','text-anchor':'middle'},tk);t.textContent=k});
+ const tk=$('errTicks');tk.innerHTML='';[1,2,5,10,20,50,100,200,512].forEach(k=>{const t=el('text',{x:X(k),y:152,class:'ts','text-anchor':'middle'},tk);t.textContent=k});
  [[mx,mx.toFixed(0)+'%'],[1,'1%'],[0.01,'0.01%']].forEach(([e,lab])=>{if(e>mx)return;const t=el('text',{x:44,y:Y(e)+4,class:'ts','text-anchor':'end'},tk);t.textContent=lab});
  const n=K(),e=errorFor(n)/size()*100;$('errDot').setAttribute('cx',X(n));$('errDot').setAttribute('cy',Y(e))}
 function stats(){const n=K(),e=errorFor(n)/size()*100;$('kv').textContent=n;$('cK').textContent=n+' of '+NP;$('cErr').textContent=e<0.001?'≈ 0 (exact)':e.toFixed(e<1?3:1)+'% of its size';
  let tot=0,part=0;coef.forEach((c,i)=>{if(c.k===0)return;tot+=c.r*c.r;if(i<n)part+=c.r*c.r});$('cEn').textContent=(100*part/tot).toFixed(part/tot>0.999?3:1)+'%';
- $('cJ').textContent=isOpen?(joinMode==='line'?'Straight line':'Back along the drawing')+', '+Math.round((1-fc)*100)+'% of the loop':'none (already closed)';
+ const ns=lastStrokes?lastStrokes.length:1,share=Math.round((1-drawnShare())*100);
+ $('cJ').textContent=!isOpen?'none (already closed)':ns>1?ns+' strokes, '+(joinMode==='line'?ns:ns-1)+' see-through joins, '+share+'% of the loop':(joinMode==='line'?'Straight line':'Back along the drawing')+', '+share+'% of the loop';
  $('joinRow').style.opacity=isOpen?1:.5}
-function setShape(s){shape=s;document.querySelectorAll('#shapes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===s));
- if(s==='draw'){pts=[];coef=[];lastP=null;$('hint').textContent='Draw a shape in the box with your mouse or finger. It can be closed or open, like a signature or a spiral.';return}
- $('hint').textContent=OPEN_PRESETS.has(s)?'This drawing is open, so the circles add a joining part to make a loop. It\'s drawn see-through.':'';load(preset(s),OPEN_PRESETS.has(s))}
-function setJoin(j){joinMode=j;document.querySelectorAll('#joinRow button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.j===j));if(lastP&&isOpen)load(lastP,true)}
+function setShape(s){shape=s;document.querySelectorAll('#shapes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===s));$('drawTools').style.display=s==='draw'?'flex':'none';
+ if(s==='draw'){pts=[];coef=[];lastStrokes=null;userStrokes=[];$('hint').textContent='Draw in the box with your mouse or finger. You can lift the pen and keep drawing, like writing a signature: every stroke is added and joined with see-through lines. Tap for a dot.';return}
+ $('hint').textContent=OPEN_PRESETS.has(s)?'This drawing is open, so the circles add a joining part to make a loop. It\'s drawn see-through.':'';load([preset(s)],OPEN_PRESETS.has(s))}
+function setJoin(j){joinMode=j;document.querySelectorAll('#joinRow button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.j===j));if(lastStrokes&&isOpen)load(lastStrokes,true)}
 document.querySelectorAll('#joinRow button').forEach(b=>b.onclick=()=>setJoin(b.dataset.j));
 function canvasPos(e){const r=$('stage').getBoundingClientRect();return[(e.clientX-r.left)/r.width*CW-CW/2,(e.clientY-r.top)/r.height*CH-CH/2]}
+// Rebuild the circles from all strokes drawn so far
+function rebuild(){if(!userStrokes.length){pts=[];coef=[];lastStrokes=null;stats0();return}
+ const open=userStrokes.length>1||looksOpen(userStrokes[0]);load(userStrokes.map(s=>s.slice()),open);
+ const n=userStrokes.length;$('hint').textContent=n>1?n+' strokes, joined by see-through lines. Keep drawing to add more, or undo the last one.':open?'One open stroke, closed with a see-through line. Lift the pen and draw again to add another stroke.':'One closed shape. Draw again to add another stroke.'}
+function stats0(){['cK','cErr','cEn','cJ'].forEach(id=>$(id).textContent='–');$('bars').innerHTML='';$('errLine').setAttribute('points','');$('hint').textContent='Draw in the box with your mouse or finger. Lift the pen and keep drawing to add more strokes.'}
 $('stage').addEventListener('pointerdown',e=>{if(shape!=='draw')setShape('draw');drawing=true;raw=[canvasPos(e)];$('stage').setPointerCapture(e.pointerId)});
 $('stage').addEventListener('pointermove',e=>{if(!drawing)return;const p=canvasPos(e),q=raw[raw.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>2)raw.push(p)});
-$('stage').addEventListener('pointerup',()=>{if(!drawing)return;drawing=false;if(raw.length<10){$('hint').textContent='That was very short. Try drawing a bigger shape.';return}
- const cx=raw.reduce((a,p)=>a+p[0],0)/raw.length,cy=raw.reduce((a,p)=>a+p[1],0)/raw.length,P=raw.map(p=>[p[0]-cx,p[1]-cy]),open=looksOpen(P);load(P,open);
- $('hint').textContent=open?'Your drawing is open, so a see-through joining part closes the loop. Draw again to replace it.':'Your drawing, rebuilt from circles. Draw again to replace it.'});
+$('stage').addEventListener('pointerup',()=>{if(!drawing)return;drawing=false;
+ // A tap (or a tiny scribble) becomes a small dot so it still shows up in the trace
+ if(raw.length<3||bboxDiag(raw)<8){const c=raw[0];raw=[];for(let i=0;i<=12;i++){const a=i/12*2*Math.PI;raw.push([c[0]+4*Math.cos(a),c[1]+4*Math.sin(a)])}}
+ userStrokes.push(raw);rebuild()});
+$('undo').onclick=()=>{userStrokes.pop();rebuild()};
+$('clearDraw').onclick=()=>{userStrokes=[];rebuild()};
 document.querySelectorAll('#shapes button').forEach(b=>b.onclick=()=>setShape(b.dataset.s));
 $('k').oninput=()=>{trail=[];if(coef.length){drawSpec();drawErr();stats()}};
 $('spd').oninput=()=>{$('spdv').textContent=$('spd').value};$('spd').oninput();
