@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Black hole up close</title>
+  <meta name="description" content="Fire light rays past a black hole: watch them bend, loop around the photon sphere or fall in, then see the sky as it looks from nearby, with the black hole's shadow and photon ring.">
+  <link rel="stylesheet" href="../../shared/lab.css">
+<style>
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:8px 0;font-size:13px;color:var(--text-secondary)}
+.row{display:flex;align-items:center;gap:12px;margin:4px 0;font-size:13px;color:var(--text-secondary)}
+.row label{min-width:130px}.row input{flex:1;min-width:0}.row span{min-width:84px;text-align:right;color:var(--text-primary);font-weight:500}
+@media (max-width:520px){.row{gap:8px}.row label{min-width:0;flex:0 0 100px;font-size:12px}.row span{min-width:0;flex:0 0 70px;font-size:12px}}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}
+.card{background:var(--bg-neutral);border-radius:var(--radius);padding:.75rem 1rem}
+.card .k{font-size:12px;color:var(--text-secondary)}.card .v{font-size:16px;font-weight:500;color:var(--text-primary)}
+.btns button[aria-pressed="true"]{border-color:var(--accent);background:var(--bg-neutral)}
+svg text.ts{font-size:12px;fill:var(--text-secondary)}
+.sky{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+@media (max-width:620px){.sky{grid-template-columns:minmax(0,1fr)}}
+.sky figure{margin:0}.sky figcaption{font-size:12px;color:var(--text-secondary);margin-top:4px;text-align:center}
+canvas.view{width:100%;aspect-ratio:1/1;border-radius:8px;background:#000;display:block}
+.note{font-size:13px;margin:6px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb"><a href="../../">Science Lab</a> / Physics</div>
+  <h1>Black hole up close</h1>
+  <p class="lede">Far from a mass, light bends a little: that's <a href="../gravitational-lensing/">gravitational lensing</a>. Near a black hole it bends so much that it can loop around, or fall in and never come out.</p>
+
+  <h2>1. Light rays passing a black hole</h2>
+  <div class="panel">
+    <svg id="orb" width="100%" viewBox="0 0 680 400" role="img" aria-label="Light rays coming from the left and bending around a black hole">
+      <g id="grid" stroke="var(--b)" stroke-width="0.4" opacity=".6"></g>
+      <g id="fan" fill="none" stroke-width="1"></g>
+      <circle cx="340" cy="200" r="36" fill="none" stroke="#EF9F27" stroke-width="1" stroke-dasharray="4 3"/>
+      <circle cx="340" cy="200" r="24" fill="#000" stroke="var(--t)" stroke-width="0.6"/>
+      <path id="sel" fill="none" stroke="#E8593C" stroke-width="2.2" stroke-linejoin="round"/>
+      <text class="ts" x="384" y="150">photon sphere (1.5× horizon)</text>
+      <text class="ts" x="372" y="246">event horizon</text>
+      <text class="ts" x="16" y="22">Light arrives from the left, at different distances b from the centre line</text>
+      <text class="ts" x="16" y="388">Scale: each grid square is 5 GM/c² (the horizon radius is 2 GM/c²)</text>
+    </svg>
+    <div class="ctl btns" id="bpre"><span>Try</span>
+      <button data-b="14">Far away</button>
+      <button data-b="7">Strong bend</button>
+      <button data-b="5.2">Just outside</button>
+      <button data-b="loop">Loops once</button>
+      <button data-b="4">Falls in</button>
+    </div>
+    <div class="row"><label>Miss distance b</label><input type="range" id="b" min="0.5" max="15" step="0.001" value="7"><span id="bv"></span></div>
+    <div class="cards">
+      <div class="card"><div class="k">What happens</div><div class="v" id="oFate">–</div></div>
+      <div class="card"><div class="k">Closest approach</div><div class="v" id="oMin">–</div></div>
+      <div class="card"><div class="k">Bending angle</div><div class="v" id="oDef">–</div></div>
+      <div class="card"><div class="k">Weak-gravity formula 4GM/(c²b)</div><div class="v" id="oWeak">–</div></div>
+    </div>
+    <p class="note">Distances are in units of GM/c², which is 1.5 km for the Sun's mass. The event horizon is at 2 GM/c². At 3 GM/c² (dashed orange) is the <strong>photon sphere</strong>, where light can orbit in a circle. Any ray aimed closer than b = √27 ≈ 5.196 falls in. Rays just outside that can wrap around once or more before escaping. Far away, the bending matches the gentle lensing formula.</p>
+  </div>
+
+  <h2>2. What you would see from nearby</h2>
+  <div class="panel">
+    <div class="sky">
+      <figure><canvas id="bh" class="view" width="360" height="360" aria-label="The sky seen near a black hole"></canvas><figcaption>With the black hole</figcaption></figure>
+      <figure><canvas id="flat" class="view" width="360" height="360" aria-label="The same sky with no black hole"></canvas><figcaption>Same view, no black hole</figcaption></figure>
+    </div>
+    <div class="ctl btns" id="skyBtns"><span>Sky</span>
+      <button data-k="stars" aria-pressed="true">Stars and Milky Way</button>
+      <button data-k="grid">Coloured grid</button>
+    </div>
+    <div class="row"><label>Your distance</label><input type="range" id="r" min="8" max="120" step="1" value="40"><span id="rv"></span></div>
+    <div class="cards">
+      <div class="card"><div class="k">Shadow looks</div><div class="v" id="sSh">–</div></div>
+      <div class="card"><div class="k">Horizon would look (no bending)</div><div class="v" id="sHz">–</div></div>
+      <div class="card"><div class="k">Shadow vs horizon</div><div class="v" id="sRatio">–</div></div>
+    </div>
+    <p class="note">The black disc is the <strong>shadow</strong>: every direction where light would have come from the black hole itself, so nothing arrives. It's about 2.6 times wider than the horizon would look, because light passing close by gets pulled in. The thin bright ring right at its edge is the <strong>photon ring</strong>: starlight that looped around the black hole, so it shows stars from all around the sky, including ones behind you. The view is 40° across.</p>
+  </div>
+
+  <h2>3. Real black holes</h2>
+  <div class="panel">
+    <div class="cards">
+      <div class="card"><div class="k">M87* (6.5 billion Suns, 55 million ly)</div><div class="v" id="m87">–</div></div>
+      <div class="card"><div class="k">Sagittarius A* (4.3 million Suns, 26,700 ly)</div><div class="v" id="sgr">–</div></div>
+      <div class="card"><div class="k">A black hole with the Sun's mass</div><div class="v" id="sunbh">–</div></div>
+    </div>
+    <p class="note">Shadow diameter = 2√27 · GM/c² ÷ distance. The Event Horizon Telescope photographed M87*'s shadow in 2019 (measured ring about 42 µas across) and Sagittarius A*, at the centre of our galaxy, in 2022 (about 52 µas). Their light comes from hot gas around the black hole rather than background stars, but the dark centre is the same shadow. A µas is a millionth of an arcsecond: like seeing a doughnut on the Moon from Earth.</p>
+  </div>
+
+  <h2>What the simulation does</h2>
+  <p>Light around a non-spinning black hole follows the exact orbit equation from general relativity, d²u/dφ² = 3(GM/c²)u² − u, where u = 1/r. Section 1 integrates that equation step by step for each ray. Section 2 works out, for every pixel, how far the light bends on its way to you (the same equation, solved as an integral), and looks up which part of the distant sky it came from. It doesn't include the black hole's spin, or glowing gas around it.</p>
+
+  <footer>Part of <a href="../../">Science Lab</a> by <a href="../../../">Kalpaka Studio</a>.</footer>
+</div>
+<script>
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg',BC=Math.sqrt(27),SC=12,CX=340,CY=200;
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e}
+// ---------- physics (G = c = M = 1) ----------
+const fU=(u,b)=>1/(b*b)-u*u+2*u*u*u;
+function turnU(b){if(b<=BC)return null;let lo=0,hi=1/3;for(let i=0;i<100;i++){const m=(lo+hi)/2;if(fU(m,b)>0)lo=m;else hi=m}return lo}
+// ∫_{ua}^{u0} du/sqrt(f) with u = u0(1-t^2) substitution (handles the turning point)
+function sweepTo(b,u0,ua,n){const tmax=Math.sqrt(Math.max(0,1-ua/u0));let s=0;const h=tmax/n;for(let i=0;i<n;i++){const t=(i+.5)*h,u=u0*(1-t*t),f=fU(u,b);if(f>0)s+=2*u0*t/Math.sqrt(f)*h}return s}
+// Total angle swept from infinity, past the turning point, back to infinity
+function deflection(b){const u0=turnU(b);if(u0===null)return null;return 2*sweepTo(b,u0,0,4000)-Math.PI}
+// Path by RK4 on u'' = 3u^2 - u, starting far away on the left at height b
+function path(b){const pts=[],uS=1/400;let u=uS,du=Math.sqrt(Math.max(0,fU(uS,b))),s=0;const phi0=Math.PI-Math.asin(Math.min(1,b*uS)),ds=0.003;
+ const acc=u=>3*u*u-u;let fate='escape';
+ for(let k=0;k<60000;k++){const r=1/u,ph=phi0-s;pts.push([r*Math.cos(ph),r*Math.sin(ph)]);
+  const k1u=du,k1v=acc(u),k2u=du+.5*ds*k1v,k2v=acc(u+.5*ds*k1u),k3u=du+.5*ds*k2v,k3v=acc(u+.5*ds*k2u),k4u=du+ds*k3v,k4v=acc(u+ds*k3u);
+  u+=ds/6*(k1u+2*k2u+2*k3u+k4u);du+=ds/6*(k1v+2*k2v+2*k3v+k4v);s+=ds;
+  if(u>=0.5){pts.push([2*Math.cos(phi0-s),2*Math.sin(phi0-s)]);fate='captured';break}
+  if(u<=uS&&du<0){fate='escape';break}}
+ return{pts,fate,sweep:s}}
+function toSvg(p){return (CX+p[0]*SC).toFixed(1)+','+(CY-p[1]*SC).toFixed(1)}
+function clipPts(pts){return pts.filter(p=>Math.abs(p[0])<30&&Math.abs(p[1])<18).map(toSvg).join(' ')}
+// grid
+(function(){const g=$('grid');for(let x=-25;x<=25;x+=5)el('line',{x1:CX+x*SC,y1:30,x2:CX+x*SC,y2:370},g);for(let y=-15;y<=15;y+=5)el('line',{x1:20,y1:CY-y*SC,x2:660,y2:CY-y*SC},g)})();
+(function(){const g=$('fan');[1,2,3,4,4.8,5.15,5.25,5.6,6.5,8,10,12.5,15].forEach(b=>{const p=path(b);el('polyline',{points:clipPts(p.pts),stroke:p.fate==='captured'?'#888780':'#85B7EB','stroke-opacity':.55},g);
+ el('polyline',{points:clipPts(p.pts.map(([x,y])=>[x,-y])),stroke:p.fate==='captured'?'#888780':'#85B7EB','stroke-opacity':.55},g)})})();
+function fmtDeg(rad){const d=rad*180/Math.PI;return d>=10?d.toFixed(0)+'°':d>=1?d.toFixed(1)+'°':d.toFixed(2)+'°'}
+function setB(b){$('b').value=b;$('bv').textContent=(+b).toFixed(3);const p=path(+b);$('sel').setAttribute('points','');$('sel').setAttribute('d','M'+clipPts(p.pts).split(' ').join(' L'));
+ const u0=turnU(+b);
+ if(p.fate==='captured'||u0===null){$('oFate').textContent='Falls in';$('oMin').textContent='reaches the horizon';$('oDef').textContent='–'}
+ else{const d=deflection(+b),loops=Math.floor((d+Math.PI)/(2*Math.PI));$('oFate').textContent=loops>=1?'Circles '+loops+'× then escapes':d>Math.PI/2?'Escapes, turned back':'Escapes';
+  $('oMin').textContent=(1/u0).toFixed(2)+' GM/c² ('+(1/u0/2).toFixed(2)+'× horizon)';$('oDef').textContent=fmtDeg(d)}
+ $('oWeak').textContent=fmtDeg(4/Math.abs(+b));
+ document.querySelectorAll('#bpre button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.b!=='loop'&&Math.abs(+x.dataset.b-b)<1e-9||x.dataset.b==='loop'&&Math.abs(loopB-b)<1e-9))}
+// b for which the ray turns by exactly 2π (one full loop before leaving)
+let loopB=(function(){let lo=BC+1e-9,hi=6;for(let i=0;i<60;i++){const m=(lo+hi)/2;if(deflection(m)>2*Math.PI)lo=m;else hi=m}return +((lo+hi)/2).toFixed(5)})();
+document.querySelectorAll('#bpre button').forEach(x=>x.onclick=()=>setB(x.dataset.b==='loop'?loopB:+x.dataset.b));
+$('b').oninput=()=>setB(+$('b').value);
+// ---------- sky view ----------
+const N=360,FOV=20*Math.PI/180,TW=1024,THt=512;let sky='stars',tex=null,table=null,rObs=40;
+function rng(seed){return()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}}
+function makeSky(){const c=document.createElement('canvas');c.width=TW;c.height=THt;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,TW,THt);const r=rng(11);
+ if(sky==='stars'){for(let i=0;i<120;i++){const x=r()*TW,y=THt/2+Math.sin(x/TW*Math.PI*2)*40+(r()-.5)*70,gr=g.createRadialGradient(x,y,0,x,y,30+r()*40);gr.addColorStop(0,'rgba(150,140,190,.10)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(x-70,y-70,140,140)}
+  for(let i=0;i<2600;i++){const x=r()*TW,y=r()*THt,s=r()<.03?1.6:.45+r()*.8,h=r();g.fillStyle=h<.3?'#bcd4ff':h<.6?'#fff1d6':'#fff';g.globalAlpha=.4+r()*.6;g.beginPath();g.arc(x,y,s,0,7);g.fill()}g.globalAlpha=1;
+  [[TW*0.5+14,THt*.5-10,'#ff9b6a'],[TW*0.02,THt*.45,'#7fc8ff'],[TW*0.25,THt*.3,'#ffe27a'],[TW*.75,THt*.7,'#c79bff']].forEach(([x,y,cl])=>{const gr=g.createRadialGradient(x,y,0,x,y,5);gr.addColorStop(0,'#fff');gr.addColorStop(.5,cl);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(x-5,y-5,10,10)})}
+ else{for(let i=0;i<36;i++){const x=i/36*TW;g.strokeStyle=`hsl(${i*10},75%,60%)`;g.lineWidth=2;g.beginPath();g.moveTo(x,0);g.lineTo(x,THt);g.stroke()}
+  for(let j=1;j<18;j++){const y=j/18*THt;g.strokeStyle=j===9?'#fff':'rgba(255,255,255,.55)';g.lineWidth=j===9?2.5:1.2;g.beginPath();g.moveTo(0,y);g.lineTo(TW,y);g.stroke()}
+  g.fillStyle='rgba(255,255,255,.08)';g.fillRect(0,0,TW/2,THt)}
+ tex=g.getImageData(0,0,TW,THt).data}
+// Table: total angle swept by a ray leaving the observer at radius rObs, as a function of b
+function buildTable(){const uo=1/rObs,bmax=rObs*Math.sin(FOV*1.5)/Math.sqrt(1-2/rObs)+1,M=2500,lo=Math.log(1e-7),hi=Math.log(bmax-BC);table={b:new Float64Array(M),sw:new Float64Array(M),lo,hi,M};
+ for(let i=0;i<M;i++){const b=BC+Math.exp(lo+(hi-lo)*i/(M-1)),u0=turnU(b);table.b[i]=b;
+  table.sw[i]=u0>uo?2*sweepTo(b,u0,0,1500)-(sweepTo(b,u0,0,1500)-sweepTo(b,u0,uo,1500)):Math.PI}}
+function sweepFor(b){const t=(Math.log(b-BC)-table.lo)/(table.hi-table.lo)*(table.M-1);if(t<=0)return table.sw[0];if(t>=table.M-1)return table.sw[table.M-1];const i=Math.floor(t);return table.sw[i]+(table.sw[i+1]-table.sw[i])*(t-i)}
+function lookup(x,y,z){const lon=Math.atan2(y,x),lat=Math.asin(Math.max(-1,Math.min(1,z)));const tx=Math.floor((lon/(2*Math.PI)+.5)*TW)%TW,ty=Math.min(THt-1,Math.floor((.5-lat/Math.PI)*THt));return (ty*TW+tx)*4}
+function renderSky(){const a=$('bh').getContext('2d').createImageData(N,N),f=$('flat').getContext('2d').createImageData(N,N),ad=a.data,fd=f.data,tf=Math.tan(FOV),k=Math.sqrt(1-2/rObs);
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const dx=((i+.5)/N*2-1)*tf,dy=(1-(j+.5)/N*2)*tf,th=Math.atan(Math.hypot(dx,dy)),chi=Math.atan2(dy,dx),o=(j*N+i)*4;
+  // no black hole: straight line
+  let q=lookup(Math.cos(th),Math.sin(th)*Math.cos(chi),Math.sin(th)*Math.sin(chi));fd[o]=tex[q];fd[o+1]=tex[q+1];fd[o+2]=tex[q+2];fd[o+3]=255;
+  ad[o+3]=255;const b=rObs*Math.sin(th)/k;if(b<=BC)continue;
+  const phiEnd=Math.PI-sweepFor(b);q=lookup(Math.cos(phiEnd),Math.sin(phiEnd)*Math.cos(chi),Math.sin(phiEnd)*Math.sin(chi));ad[o]=tex[q];ad[o+1]=tex[q+1];ad[o+2]=tex[q+2]}
+ $('bh').getContext('2d').putImageData(a,0,0);$('flat').getContext('2d').putImageData(f,0,0);
+ const sh=Math.asin(Math.min(1,BC*k/rObs)),hz=Math.asin(2/rObs);$('sSh').textContent=(2*sh*180/Math.PI).toFixed(1)+'° across';$('sHz').textContent=(2*hz*180/Math.PI).toFixed(1)+'° across';$('sRatio').textContent=(sh/hz).toFixed(2)+'× wider'}
+function setR(){rObs=+$('r').value;$('rv').textContent=rObs+' GM/c²';buildTable();renderSky()}
+$('r').oninput=()=>{$('rv').textContent=$('r').value+' GM/c²'};$('r').onchange=setR;
+document.querySelectorAll('#skyBtns button').forEach(x=>x.onclick=()=>{sky=x.dataset.k;document.querySelectorAll('#skyBtns button').forEach(y=>y.setAttribute('aria-pressed',y===x));makeSky();renderSky()});
+// ---------- real black holes ----------
+const GMC2_SUN_KM=1.4766,LY_KM=9.4607e12;
+function shadowUas(m,dly){return 2*BC*GMC2_SUN_KM*m/(dly*LY_KM)*206264.806e6}
+$('m87').textContent=shadowUas(6.5e9,55e6).toFixed(0)+' µas shadow';$('sgr').textContent=shadowUas(4.3e6,26700).toFixed(0)+' µas shadow';
+$('sunbh').textContent='horizon 5.9 km across';
+makeSky();setR();setB(7);
+</script>
+</body>
+</html>

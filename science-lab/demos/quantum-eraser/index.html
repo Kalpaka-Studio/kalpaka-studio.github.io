@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quantum eraser</title>
+  <meta name="description" content="Tag which slit each photon used, let them land, then decide afterwards whether to read or erase the tags. The interference fringes come back when you erase.">
+  <link rel="stylesheet" href="../../shared/lab.css">
+<style>
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:8px 0;font-size:13px;color:var(--text-secondary)}
+.row{display:flex;align-items:center;gap:12px;margin:4px 0;font-size:13px;color:var(--text-secondary)}
+.row label{min-width:130px}.row input{flex:1;min-width:0}.row span{min-width:70px;text-align:right;color:var(--text-primary);font-weight:500}
+@media (max-width:520px){.row{gap:8px}.row label{min-width:0;flex:0 0 100px;font-size:12px}.row span{min-width:0;flex:0 0 58px;font-size:12px}}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}
+.card{background:var(--bg-neutral);border-radius:var(--radius);padding:.75rem 1rem}
+.card .k{font-size:12px;color:var(--text-secondary)}.card .v{font-size:16px;font-weight:500;color:var(--text-primary)}
+.btns button[aria-pressed="true"]{border-color:var(--accent);background:var(--bg-neutral)}
+button:disabled{opacity:.45;cursor:not-allowed}
+svg text.ts{font-size:12px;fill:var(--text-secondary)}
+svg text.th{font-size:13px;font-weight:600;fill:var(--text-primary)}
+.step{font-size:14px;font-weight:600;color:var(--text-primary);margin:14px 0 2px}
+.note{font-size:13px;margin:6px 0 0}
+#status{font-size:13px;color:var(--accent);min-height:18px;margin:6px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb"><a href="../../">Science Lab</a> / Physics</div>
+  <h1>Quantum eraser</h1>
+  <p class="lede">Each photon carries a hidden tag saying which slit it used, so no fringes form on the screen. The twist: you decide <em>after</em> the photons have landed whether to read the tags or erase them, and erasing makes fringes appear in the data you already have.</p>
+
+  <div class="panel">
+    <svg id="app" width="100%" viewBox="0 0 680 320" role="img" aria-label="Apparatus: photon pairs, a double slit that tags each photon, a screen, and a separate lab that measures the partner photons">
+      <text class="th" x="60" y="20" text-anchor="middle">Source</text>
+      <text class="ts" x="60" y="35" text-anchor="middle">makes photon pairs</text>
+      <rect x="22" y="108" width="76" height="36" rx="4" fill="var(--bg2)" stroke="var(--t)" stroke-width="0.6"/>
+      <circle cx="88" cy="126" r="3" fill="#E8593C"/>
+      <polygon points="98,123 98,129 236,147 236,105" fill="#E8593C" opacity="0.08"/>
+      <text class="th" x="243" y="20" text-anchor="middle">Double slit</text>
+      <text class="ts" x="243" y="35" text-anchor="middle">each slit adds a tag</text>
+      <rect x="240" y="44" width="6" height="66" fill="var(--t)"/>
+      <rect x="240" y="116" width="6" height="20" fill="var(--t)"/>
+      <rect x="240" y="142" width="6" height="66" fill="var(--t)"/>
+      <rect x="250" y="104" width="22" height="16" rx="3" fill="#378ADD" opacity=".9"/><text x="261" y="116" text-anchor="middle" style="font-size:11px;fill:#fff;font-weight:600">H</text>
+      <rect x="250" y="132" width="22" height="16" rx="3" fill="#D85A30" opacity=".9"/><text x="261" y="144" text-anchor="middle" style="font-size:11px;fill:#fff;font-weight:600">V</text>
+      <defs><clipPath id="wclip"><rect x="276" y="48" width="176" height="156"/></clipPath></defs>
+      <g id="wave" fill="none" stroke="#E8593C" stroke-width="1" opacity=".5" clip-path="url(#wclip)"></g>
+      <text class="th" x="470" y="20" text-anchor="middle">Screen</text>
+      <text class="ts" x="470" y="35" text-anchor="middle">where each lands</text>
+      <rect x="455" y="44" width="30" height="164" fill="var(--bg2)" stroke="var(--t)" stroke-width="0.5"/>
+      <g id="dots"></g>
+      <text class="ts" x="527" y="40" text-anchor="middle">All</text>
+      <text class="ts" x="577" y="40" text-anchor="middle" fill="#1D9E75" id="hA">A</text>
+      <text class="ts" x="627" y="40" text-anchor="middle" id="hB">B</text>
+      <line x1="503" y1="44" x2="503" y2="208" stroke="var(--b)" stroke-width="0.5"/>
+      <line x1="553" y1="44" x2="553" y2="208" stroke="var(--b)" stroke-width="0.5"/>
+      <line x1="603" y1="44" x2="603" y2="208" stroke="var(--b)" stroke-width="0.5"/>
+      <g id="hist"></g>
+      <g id="theo" fill="none" stroke-width="1" stroke-dasharray="3 2"></g>
+      <path d="M60 144 L60 262 L190 262" fill="none" stroke="#7F77DD" stroke-width="1.2" stroke-dasharray="5 4"/>
+      <text class="ts" x="66" y="200">partner photon</text>
+      <text class="ts" x="66" y="215">(shares the tag)</text>
+      <rect x="190" y="232" width="290" height="70" rx="8" fill="none" stroke="var(--t)" stroke-width="0.6" stroke-dasharray="4 3"/>
+      <text class="th" x="206" y="252">Partner lab</text>
+      <text class="ts" x="206" y="268" id="labDesc">measures each partner photon</text>
+      <text class="ts" x="206" y="284" id="labDesc2">through a polarizer at angle φ</text>
+      <circle cx="400" cy="267" r="20" fill="none" stroke="var(--t)" stroke-width="0.8"/>
+      <line id="pol" x1="400" y1="247" x2="400" y2="287" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="450" cy="253" r="7" fill="#1D9E75" id="ledA" opacity=".3"/><text class="ts" x="463" y="257">A</text>
+      <circle cx="450" cy="281" r="7" fill="#7F77DD" id="ledB" opacity=".3"/><text class="ts" x="463" y="285">B</text>
+      <text class="ts" x="565" y="250" text-anchor="middle" id="phaseLbl">Not measured yet</text>
+      <text class="ts" x="565" y="268" text-anchor="middle" id="phaseLbl2">dots stay grey</text>
+    </svg>
+
+    <div class="step">Step 1. Send photons</div>
+    <div class="ctl">
+      <button id="s1000">Send 1,000</button>
+      <button id="s5000">Send 5,000</button>
+      <button id="reset">Reset</button>
+    </div>
+    <div class="step">Step 2. Later, choose what the partner lab measures</div>
+    <div class="ctl btns" id="choice">
+      <button data-a="0" aria-pressed="true">Read the tags (φ = 0°)</button>
+      <button data-a="45">Erase the tags (φ = 45°)</button>
+      <button data-a="22.5">Half erase (φ = 22.5°)</button>
+    </div>
+    <div class="row"><label>Polarizer angle φ</label><input type="range" id="ang" min="0" max="90" step="0.5" value="0"><span id="angv"></span></div>
+    <div class="ctl"><button id="measure">Measure the partners</button></div>
+    <p id="status"></p>
+
+    <div class="cards">
+      <div class="card"><div class="k">Photons on the screen</div><div class="v" id="cN">0</div></div>
+      <div class="card"><div class="k">Partners: A / B</div><div class="v" id="cAB">not measured</div></div>
+      <div class="card"><div class="k">Fringe visibility: all</div><div class="v" id="vAll">–</div></div>
+      <div class="card"><div class="k">Visibility: A only</div><div class="v" id="vA">–</div></div>
+      <div class="card"><div class="k">Visibility: B only</div><div class="v" id="vB">–</div></div>
+    </div>
+  </div>
+
+  <h2>What to notice</h2>
+  <ol>
+    <li><strong>The screen alone never shows fringes.</strong> Send 5,000 photons: the grey "All" histogram is one smooth hump, with visibility near 0. The tags carry which-slit information, so the two paths can't interfere.</li>
+    <li><strong>Read the tags.</strong> Measure at φ = 0°. Every partner says H or V, so you learn each photon's slit. A (left slit) and B (right slit) each form a smooth hump. No fringes anywhere.</li>
+    <li><strong>Erase the tags.</strong> Reset, send photons again, then measure at φ = 45°. Now a partner reading can't tell H from V. Sorting the <em>same kind</em> of screen data by A and B reveals fringes in A and the exact opposite "anti-fringes" in B. Add them together and they cancel back into the smooth hump.</li>
+    <li><strong>In between.</strong> At other angles the fringes are partly visible: visibility = sin 2φ. The more which-path information you destroy, the more interference comes back.</li>
+  </ol>
+
+  <h2>Did the future change the past?</h2>
+  <p>No. The screen pattern was fixed before you chose, and it never changes: it's always the smooth hump. Nothing you do in the partner lab moves a single dot. What changes is how you <em>sort</em> the dots afterwards. Measuring the partners at 45° splits the photons into two groups whose patterns happen to be fringes and anti-fringes. You can only see the fringes once you have the partner results, which travel no faster than light, so no message can be sent this way.</p>
+  <p>The quantum part is real: the two photons are entangled, and which groups exist depends on which question you ask the partner. A classical "tag" written on a label couldn't do this.</p>
+
+  <h2>What the simulation does</h2>
+  <p>The pair is described by ψ<sub>left</sub>(y)·|H⟩ + ψ<sub>right</sub>(y)·|V⟩. Each screen position is drawn from the total probability |ψ<sub>left</sub>|² + |ψ<sub>right</sub>|². When you measure, each partner gives result A with probability |cos φ·ψ<sub>left</sub> + sin φ·ψ<sub>right</sub>|² divided by that total, using the photon's recorded position. That's exactly what quantum mechanics predicts for the pair, in either order. Settings: 633 nm light, slits 0.3 mm apart and 0.1 mm wide, screen 1 m away. This version is based on real experiments with polarization-tagged photons.</p>
+  <p class="note">See also: <a href="../double-slit/">Double-slit experiment</a>.</p>
+
+  <footer>Part of <a href="../../">Science Lab</a> by <a href="../../../">Kalpaka Studio</a>.</footer>
+</div>
+<script>
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg';
+const LAM=633e-6,D=0.3,A=0.1,L=1000,ENV=LAM*L/A,H=1.25*ENV,NB=82,Y0=44,YH=164,CA='#1D9E75',CB='#7F77DD',GREY='#9c9a92';
+let hits=[],measured=false,phi=0,firstT=0,measT=0;
+const sinc2=x=>x===0?1:(Math.sin(x)/x)**2;
+const env=y=>sinc2(Math.PI*A*y/(LAM*L));
+const two=y=>2*Math.PI*D*y/(LAM*L); // phase difference between the two slits
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e}
+function sampleY(){for(;;){const y=(Math.random()*2-1)*H;if(Math.random()<env(y))return y}}
+const pA=(y,ph)=>(1+Math.sin(2*ph)*Math.cos(two(y)))/2;
+function send(n){if(measured)return;if(!hits.length)firstT=performance.now();for(let i=0;i<n;i++)hits.push({y:sampleY(),x:457+Math.random()*26,o:0});draw()}
+function binOf(y){return Math.min(NB-1,Math.max(0,Math.floor((y+H)/(2*H)*NB)))}
+function theory(kind){const out=[];let tot=0;for(let i=0;i<NB;i++){let s=0;for(let j=0;j<10;j++){const y=-H+(i+(j+.5)/10)*2*H/NB,e=env(y),p=pA(y,phi);s+=kind==='all'?e:kind==='A'?e*p:e*(1-p)}out.push(s);tot+=s}return{out,tot}}
+// Fringe contrast after dividing out the smooth single-slit hump, so a plain hump reads 0.
+let envBins=null;
+function vis(b){const fr=LAM*L/D,bw=2*H/NB;if(!envBins){envBins=[];for(let i=0;i<NB;i++){let s=0;for(let j=0;j<10;j++)s+=env(-H+(i+(j+.5)/10)*bw);envBins.push(s/10)}}
+ let br=0,nb=0,dk=0,nd=0;for(let i=0;i<NB;i++){const y=-H+(i+.5)*bw;if(Math.abs(y)>ENV*0.6)continue;const v=b[i]/envBins[i],ph=((y/fr)%1+1)%1;if(ph<0.12||ph>0.88){br+=v;nb++}else if(Math.abs(ph-.5)<0.12){dk+=v;nd++}}
+ if(!nb||!nd)return null;br/=nb;dk/=nd;return br+dk>0?(br-dk)/(br+dk):0}
+function fmtV(v,label){if(v===null)return '–';const a=Math.abs(v);return a.toFixed(2)+(a<0.1?' (no fringes)':v>0?' fringes':' anti-fringes')}
+function draw(){const g=$('dots');g.innerHTML='';const show=hits.slice(-4000);
+ for(const h of show)el('circle',{cx:h.x.toFixed(1),cy:(Y0+(h.y+H)/(2*H)*YH).toFixed(1),r:.9,fill:!measured?GREY:h.o?CA:CB,opacity:.8},g);
+ const bAll=new Array(NB).fill(0),bA=new Array(NB).fill(0),bB=new Array(NB).fill(0);
+ for(const h of hits){const i=binOf(h.y);bAll[i]++;if(measured)(h.o?bA:bB)[i]++}
+ const hg=$('hist'),tg=$('theo');hg.innerHTML='';tg.innerHTML='';const n=hits.length,nA=bA.reduce((a,b)=>a+b,0),nB=n-nA;
+ const tAll=theory('all'),tA=theory('A'),tB=theory('B');
+ const cols=[[505,bAll,GREY,tAll,n],[555,bA,CA,tA,nA],[605,bB,CB,tB,nB]];
+ const mx=Math.max(1,...bAll,...tAll.out.map(v=>v/tAll.tot*n));
+ cols.forEach(([x0,b,c,t,cnt],k)=>{if(k&&!measured)return;const bh=YH/NB;
+  for(let i=0;i<NB;i++)if(b[i])el('rect',{x:x0,y:(Y0+i*bh).toFixed(1),width:(b[i]/mx*44).toFixed(1),height:(bh*.9).toFixed(2),fill:c,opacity:.75},hg);
+  if(cnt){const exp=t.out.map(v=>v/t.tot*cnt);el('polyline',{points:exp.map((e,i)=>(x0+e/mx*44).toFixed(1)+','+(Y0+(i+.5)*bh).toFixed(1)).join(' '),stroke:'var(--t)'},tg)}});
+ $('cN').textContent=n.toLocaleString();
+ $('cAB').textContent=measured?nA.toLocaleString()+' / '+nB.toLocaleString():'not measured';
+ const ok=n>=300,th=v=>' · theory '+Math.abs(v).toFixed(2);
+ $('vAll').textContent=ok?fmtV(vis(bAll))+th(vis(tAll.out)):'needs 300+';
+ $('vA').textContent=!measured?'–':ok?fmtV(vis(bA))+th(vis(tA.out)):'needs 300+';$('vB').textContent=!measured?'–':ok?fmtV(vis(bB))+th(vis(tB.out)):'needs 300+';
+ $('measure').disabled=measured||!n;$('s1000').disabled=measured;$('s5000').disabled=measured;
+ document.querySelectorAll('#choice button').forEach(b=>b.disabled=measured);$('ang').disabled=measured;
+ $('phaseLbl').textContent=measured?'Measured at φ = '+(phi*180/Math.PI).toFixed(1)+'°':'Not measured yet';
+ $('phaseLbl2').textContent=measured?'dots coloured by A / B':'dots stay grey';
+ $('hA').textContent=measured&&Math.abs(phi)<1e-9?'A = left':'A';$('hB').textContent=measured&&Math.abs(phi)<1e-9?'B = right':'B'}
+function setAngle(deg){phi=deg*Math.PI/180;$('ang').value=deg;$('angv').textContent=(+deg).toFixed(1)+'°';
+ const p=$('pol'),r=20;p.setAttribute('x1',400-r*Math.sin(phi));p.setAttribute('y1',267-r*Math.cos(phi));p.setAttribute('x2',400+r*Math.sin(phi));p.setAttribute('y2',267+r*Math.cos(phi));
+ document.querySelectorAll('#choice button').forEach(b=>b.setAttribute('aria-pressed',Math.abs(+b.dataset.a-deg)<1e-9));
+ $('labDesc2').textContent=Math.abs(deg)<1e-9?'φ = 0°: H → A, V → B (reads the slit)':Math.abs(deg-45)<1e-9?'φ = 45°: H and V look the same (erased)':'through a polarizer at angle φ';
+ draw()}
+$('measure').onclick=()=>{if(!hits.length||measured)return;for(const h of hits)h.o=Math.random()<pA(h.y,phi)?1:0;measured=true;measT=performance.now();
+ $('status').textContent='Partners measured '+((measT-firstT)/1000).toFixed(1)+' s after the first photon hit the screen. The screen data didn\'t change; only the colours (the sorting) did. Reset to try another choice.';
+ ['ledA','ledB'].forEach(id=>{$(id).setAttribute('opacity',1);setTimeout(()=>$(id).setAttribute('opacity',.3),600)});draw()};
+$('reset').onclick=()=>{hits=[];measured=false;$('status').textContent='';draw()};
+$('s1000').onclick=()=>send(1000);$('s5000').onclick=()=>send(5000);
+document.querySelectorAll('#choice button').forEach(b=>b.onclick=()=>setAngle(+b.dataset.a));
+$('ang').oninput=()=>setAngle(+$('ang').value);
+// a few wavefronts behind the slits, for the look
+(function(){const g=$('wave');for(let k=1;k<9;k++){const r=k*24;[113,139].forEach(cy=>el('path',{d:`M${246+r*Math.cos(1.2)} ${cy-r*Math.sin(1.2)} A${r} ${r} 0 0 1 ${246+r*Math.cos(1.2)} ${cy+r*Math.sin(1.2)}`,opacity:(1-k/10).toFixed(2)},g))}})();
+setAngle(0);
+</script>
+</body>
+</html>
