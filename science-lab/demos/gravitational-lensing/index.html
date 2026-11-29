@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gravitational lensing</title>
+  <meta name="description" content="Drag a mass in front of a distant galaxy and watch gravity bend its light into arcs, double images and Einstein rings.">
+  <link rel="stylesheet" href="../../shared/lab.css">
+<style>
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:8px 0;font-size:13px;color:var(--text-secondary)}
+.row{display:flex;align-items:center;gap:12px;margin:4px 0;font-size:13px;color:var(--text-secondary)}
+.row label{min-width:130px}.row input{flex:1;min-width:0}.row span{min-width:84px;text-align:right;color:var(--text-primary);font-weight:500}
+@media (max-width:520px){.row{gap:8px}.row label{min-width:0;flex:0 0 100px;font-size:12px}.row span{min-width:0;flex:0 0 72px;font-size:12px}}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:10px}
+.card{background:var(--bg-neutral);border-radius:var(--radius);padding:.75rem 1rem}
+.card .k{font-size:12px;color:var(--text-secondary)}.card .v{font-size:17px;font-weight:500;color:var(--text-primary)}
+.sky{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+@media (max-width:620px){.sky{grid-template-columns:minmax(0,1fr)}}
+.sky figure{margin:0}.sky figcaption{font-size:12px;color:var(--text-secondary);margin-top:4px;text-align:center}
+canvas.view{width:100%;aspect-ratio:1/1;border-radius:8px;background:#000;display:block;touch-action:none}
+#lensed{cursor:grab}#lensed:active{cursor:grabbing}
+.btns button[aria-pressed="true"]{border-color:var(--accent);background:var(--bg-neutral)}
+svg text.ts{font-size:12px;fill:var(--text-secondary)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb"><a href="../../">Science Lab</a> / Physics</div>
+  <h1>Gravitational lensing</h1>
+  <p class="lede">Mass bends the path of light. Drag the yellow mass in front of a distant galaxy and watch its light get stretched into arcs, split into two images, or wrapped into a complete Einstein ring.</p>
+
+  <div class="panel">
+    <div class="sky">
+      <figure><canvas id="lensed" class="view" width="360" height="360" aria-label="Sky with the mass in front: drag to move the mass"></canvas><figcaption>What you see (drag the mass)</figcaption></figure>
+      <figure><canvas id="truth" class="view" width="360" height="360" aria-label="The same sky without the mass"></canvas><figcaption>The same sky with no mass in the way</figcaption></figure>
+    </div>
+    <div class="ctl btns" id="srcBtns"><span>Background</span>
+      <button data-s="galaxy" aria-pressed="true">Galaxy</button>
+      <button data-s="star">Single star</button>
+      <button data-s="grid">Grid</button>
+      <button data-s="field">Star field</button>
+    </div>
+    <div class="row"><label>Lens mass</label><input type="range" id="mass" min="0" max="100" step="1" value="45"><span id="massv"></span></div>
+    <div class="ctl">
+      <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="ring" checked>Show Einstein ring radius</label>
+      <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="truePos" checked>Mark the galaxy's true position</label>
+      <button id="center">Line up exactly</button>
+      <button id="pass">Animate a pass</button>
+    </div>
+    <div class="cards">
+      <div class="card"><div class="k">Einstein radius θ<sub>E</sub></div><div class="v" id="cE">–</div></div>
+      <div class="card"><div class="k">Misalignment u = β/θ<sub>E</sub></div><div class="v" id="cU">–</div></div>
+      <div class="card"><div class="k">Images you see</div><div class="v" id="cN">–</div></div>
+      <div class="card"><div class="k">Brightness (measured)</div><div class="v" id="cM">–</div></div>
+      <div class="card"><div class="k">Point-source theory</div><div class="v" id="cT">–</div></div>
+    </div>
+
+    <h2 style="font-size:16px;margin:20px 0 4px">Brightness during a pass</h2>
+    <svg id="curve" width="100%" viewBox="0 0 680 170" role="img" aria-label="Brightness of the view as the mass passes in front">
+      <line x1="50" y1="140" x2="660" y2="140" stroke="var(--b)"/>
+      <line x1="50" y1="15" x2="50" y2="140" stroke="var(--b)"/>
+      <text class="ts" x="355" y="162" text-anchor="middle">Mass position (left → right)</text>
+      <text class="ts" x="44" y="144" text-anchor="end">×1</text>
+      <text class="ts" x="44" y="22" text-anchor="end" id="ymax">×?</text>
+      <polyline id="theoryLine" fill="none" stroke="var(--t)" stroke-dasharray="4 3" stroke-width="1"/>
+      <polyline id="measLine" fill="none" stroke="#e3ab45" stroke-width="2"/>
+      <text class="ts" x="355" y="80" text-anchor="middle" id="curveHint">Press “Animate a pass” to record a light curve</text>
+    </svg>
+    <p style="font-size:13px;margin:4px 0 0">Gold: brightness of the view measured from the picture. Dashed: the formula for a point-like star, μ = (u²+2) / (u√(u²+4)). Astronomers find planets around distant stars by spotting a small extra blip on curves like this.</p>
+  </div>
+
+  <h2>Side view: what the light actually does</h2>
+  <div class="panel">
+    <svg id="side" width="100%" viewBox="0 0 680 260" role="img" aria-label="Side view of light bending around a mass">
+      <text class="ts" x="40" y="18" text-anchor="middle">Distant galaxy</text>
+      <text class="ts" x="340" y="18" text-anchor="middle">Mass (lens)</text>
+      <text class="ts" x="640" y="18" text-anchor="middle">You</text>
+      <line x1="40" y1="130" x2="640" y2="130" stroke="var(--b)" stroke-dasharray="2 4"/>
+      <g id="well"></g>
+      <g id="rays"></g>
+      <circle cx="340" cy="130" r="8" fill="#EF9F27"/>
+      <circle cx="640" cy="130" r="5" fill="var(--t)"/>
+      <g id="srcMark"></g>
+      <line x1="40" y1="244" x2="62" y2="244" stroke="#E8593C" stroke-width="2"/><text class="ts" x="68" y="248">Real light path</text>
+      <line x1="200" y1="244" x2="222" y2="244" stroke="var(--t)" stroke-dasharray="4 3"/><text class="ts" x="228" y="248">Where you think it came from</text>
+      <ellipse cx="452" cy="244" rx="7" ry="4" fill="none" stroke="var(--t)" stroke-dasharray="2 2"/><text class="ts" x="464" y="248">Image you see</text>
+    </svg>
+    <p style="font-size:13px;margin:6px 0 0">This slice follows the line from the mass to the galaxy in the sky view above. Light passing on both sides of the mass is bent toward it, so you see two images, each displaced away from the mass. When everything lines up exactly, light reaches you from every side and the images merge into a ring. Angles are hugely exaggerated so they're visible.</p>
+  </div>
+
+  <h2>How much does light bend?</h2>
+  <div class="panel">
+    <div class="ctl btns" id="presets"><span>Examples</span>
+      <button data-p="sun">Sun (1919 eclipse)</button>
+      <button data-p="earth">Earth</button>
+      <button data-p="jupiter">Jupiter</button>
+      <button data-p="wd">White dwarf</button>
+      <button data-p="ns">Neutron star</button>
+      <button data-p="galaxy">A galaxy</button>
+      <button data-p="cluster">Galaxy cluster</button>
+    </div>
+    <div class="row"><label>Mass</label><input type="range" id="cm" min="-6" max="15.5" step="any" value="0"><span id="cmv"></span></div>
+    <div class="row"><label>Light passes at</label><input type="range" id="cb" min="0" max="20" step="any" value="5.84281"><span id="cbv"></span></div>
+    <div class="cards">
+      <div class="card"><div class="k">Einstein (measured right)</div><div class="v" id="aE">–</div></div>
+      <div class="card"><div class="k">Newton's guess</div><div class="v" id="aN">–</div></div>
+      <div class="card"><div class="k">Same angle as</div><div class="v" id="aC" style="font-size:14px">–</div></div>
+    </div>
+    <p id="cw" style="font-size:13px;color:var(--text-warning);min-height:18px;margin:8px 0 0"></p>
+    <p style="font-size:13px;margin:4px 0 0">Deflection α = 4GM / (c²b), where M is the mass and b is how close the light passes. Newton's theory, treating light as tiny particles, gives exactly half this. In 1919 astronomers photographed stars near the Sun during a total eclipse and measured about 1.75 arcseconds, matching Einstein.</p>
+  </div>
+
+  <h2>What's going on</h2>
+  <p>In Einstein's general relativity, mass curves spacetime, and light follows the straightest possible path through that curved spacetime. Near a heavy object the path bends toward it. Your eye assumes light travels in straight lines, so a bent ray makes the source appear somewhere it isn't.</p>
+  <p>The <strong>Einstein radius</strong> θ<sub>E</sub> sets the scale. Light from a source exactly behind the mass reaches you from every direction at that angle, forming a ring. If the source is a little off-centre you see two images: a bright one outside the ring on the source's side, and a fainter one inside the ring on the opposite side. Lensing never creates or destroys light. It changes how big an image looks while keeping its surface brightness the same, so stretched images are brighter overall.</p>
+  <p>Astronomers use this to weigh galaxy clusters (including the dark matter in them), to magnify galaxies too far away to see otherwise, and to discover planets around distant stars through microlensing.</p>
+  <h2>What the simulation does</h2>
+  <p>For every pixel in the left picture it traces a light ray back past a point mass using the lens equation β = θ − θ<sub>E</sub>²/θ, and copies the colour from that spot in the right picture. That's the standard thin-lens model for weak gravity. The sizes are in arbitrary sky units; real Einstein rings are tiny, from about a thousandth of an arcsecond for stars to tens of arcseconds for galaxy clusters.</p>
+
+  <footer>Part of <a href="../../">Science Lab</a> by <a href="../../../">Kalpaka Studio</a>.</footer>
+</div>
+<script>
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg';
+const N=360,W=2.5,T=512;
+let src='galaxy',thetaE=0.75,lens={x:0.55,y:0.25},texData=null,refSum=1,anim=null,curvePts=[];
+function rng(seed){return()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}}
+function toPx(v){return (v/(2*W)+.5)*T}
+function makeTexture(){const c=document.createElement('canvas');c.width=c.height=T;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,T,T);
+ const u=T/(2*W),r=rng(7),stars=n=>{for(let i=0;i<n;i++){const x=r()*T,y=r()*T,s=.6+r()*1.4,h=r();g.fillStyle=h<.3?'#bcd4ff':h<.6?'#fff4dc':'#ffffff';g.globalAlpha=.5+r()*.5;g.beginPath();g.arc(x,y,s,0,7);g.fill()}g.globalAlpha=1};
+ if(src==='galaxy'){stars(110);g.save();g.translate(T/2,T/2);g.rotate(-0.5);g.scale(1,0.55);
+  let gr=g.createRadialGradient(0,0,0,0,0,.5*u);gr.addColorStop(0,'rgba(170,200,255,.95)');gr.addColorStop(.6,'rgba(90,130,230,.55)');gr.addColorStop(1,'rgba(40,60,160,0)');g.fillStyle=gr;g.beginPath();g.arc(0,0,.5*u,0,7);g.fill();g.restore();
+  const kn=[[.22,.05,'#ff8fb0'],[-.2,-.06,'#8fd8ff'],[.08,.16,'#ffb07a'],[-.1,-.17,'#ff8fb0'],[.3,-.08,'#9ff0c0']];kn.forEach(([x,y,cl])=>{g.fillStyle=cl;g.beginPath();g.arc(T/2+x*u,T/2+y*u,.035*u,0,7);g.fill()});
+  gr=g.createRadialGradient(T/2,T/2,0,T/2,T/2,.16*u);gr.addColorStop(0,'rgba(255,245,215,1)');gr.addColorStop(1,'rgba(255,220,160,0)');g.fillStyle=gr;g.beginPath();g.arc(T/2,T/2,.16*u,0,7);g.fill()}
+ else if(src==='star'){const gr=g.createRadialGradient(T/2,T/2,0,T/2,T/2,.07*u);gr.addColorStop(0,'#fff');gr.addColorStop(.5,'rgba(255,240,200,.9)');gr.addColorStop(1,'rgba(255,200,120,0)');g.fillStyle=gr;g.beginPath();g.arc(T/2,T/2,.07*u,0,7);g.fill()}
+ else if(src==='grid'){for(let i=-10;i<=10;i++){const p=T/2+i*.25*u,hue=(i+10)*17;g.strokeStyle=`hsl(${hue},80%,62%)`;g.lineWidth=2;g.beginPath();g.moveTo(p,0);g.lineTo(p,T);g.stroke();g.strokeStyle=`hsl(${(hue+180)%360},70%,70%)`;g.beginPath();g.moveTo(0,p);g.lineTo(T,p);g.stroke()}}
+ else stars(900);
+ texData=g.getImageData(0,0,T,T).data;
+ refSum=Math.max(1,shoot($('truth').getContext('2d'),false));drawTruthOverlay()}
+const SS=2,px3=[0,0,0];
+function sample(bx,by){const fx=toPx(bx)-.5,fy=toPx(by)-.5;px3[0]=px3[1]=px3[2]=0;if(fx<0||fy<0||fx>=T-1||fy>=T-1)return false;
+ const x0=Math.floor(fx),y0=Math.floor(fy),ax=fx-x0,ay=fy-y0,k=(y0*T+x0)*4,w00=(1-ax)*(1-ay),w10=ax*(1-ay),w01=(1-ax)*ay,w11=ax*ay;
+ for(let c=0;c<3;c++)px3[c]=texData[k+c]*w00+texData[k+4+c]*w10+texData[k+T*4+c]*w01+texData[k+T*4+4+c]*w11;return true}
+function shoot(ctx,lensOn){const img=ctx.createImageData(N,N),d=img.data,e2=lensOn?thetaE*thetaE:0;let s=0;
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){let r=0,g=0,b=0;
+  for(let sj=0;sj<SS;sj++)for(let si=0;si<SS;si++){const tx=((i+(si+.5)/SS)/N-.5)*2*W,ty=((j+(sj+.5)/SS)/N-.5)*2*W,dx=tx-lens.x,dy=ty-lens.y,r2=dx*dx+dy*dy;
+   if(e2&&r2<1e-9)continue;const ok=e2?sample(tx-e2*dx/r2,ty-e2*dy/r2):sample(tx,ty);if(!ok)continue;r+=px3[0];g+=px3[1];b+=px3[2]}
+  const o=(j*N+i)*4,q=SS*SS;d[o]=r/q;d[o+1]=g/q;d[o+2]=b/q;d[o+3]=255;s+=(r+g+b)/q}
+ ctx.putImageData(img,0,0);return s}
+function render(){const ctx=$('lensed').getContext('2d');const s=shoot(ctx,true);
+ const p=v=>(v/(2*W)+.5)*N;ctx.save();
+ if($('ring').checked){ctx.strokeStyle='rgba(255,255,255,.45)';ctx.setLineDash([4,4]);ctx.lineWidth=1;ctx.beginPath();ctx.arc(p(lens.x),p(lens.y),thetaE/(2*W)*N,0,7);ctx.stroke()}
+ if($('truePos').checked){ctx.strokeStyle='rgba(120,200,255,.8)';ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(p(0),p(0),src==='star'?8:14,0,7);ctx.stroke()}
+ ctx.setLineDash([]);ctx.fillStyle='#EF9F27';ctx.beginPath();ctx.arc(p(lens.x),p(lens.y),5,0,7);ctx.fill();ctx.strokeStyle='rgba(0,0,0,.6)';ctx.stroke();ctx.restore();
+ const mu=s/refSum,beta=Math.hypot(lens.x,lens.y),u=beta/thetaE;
+ $('cE').textContent=thetaE.toFixed(2)+' units';$('cU').textContent=u.toFixed(2);
+ $('cN').textContent=u<0.02?'1 ring':'2';$('cM').textContent='×'+mu.toFixed(2);
+ $('cT').textContent=u<1e-3?'very large':'×'+((u*u+2)/(u*Math.sqrt(u*u+4))).toFixed(2);
+ drawSide(beta);return mu}
+function drawTruthOverlay(){const ctx=$('truth').getContext('2d');if(!$('truePos').checked)return;const c=N/2;ctx.save();ctx.strokeStyle='rgba(120,200,255,.8)';ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(c,c,src==='star'?8:14,0,7);ctx.stroke();ctx.restore()}
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e}
+function drawSide(beta){const k=34,cy=130,rays=$('rays'),sm=$('srcMark'),well=$('well');rays.innerHTML='';sm.innerHTML='';well.innerHTML='';
+ for(let i=1;i<=3;i++)el('circle',{cx:340,cy,r:i*thetaE*k*0.7,fill:'none',stroke:'#EF9F27','stroke-opacity':.25/i,'stroke-dasharray':'2 3'},well);
+ const ys=cy-beta*2*k,root=Math.sqrt(beta*beta+4*thetaE*thetaE),imgs=beta<0.02?[thetaE,-thetaE]:[(beta+root)/2,(beta-root)/2];
+ el('ellipse',{cx:40,cy:ys,rx:7,ry:4,fill:'#8fb3ff'},sm);
+ imgs.forEach(t=>{const yl=cy-t*k,ya=cy-t*2*k;
+  el('polyline',{points:`640,${cy} 340,${yl} 40,${ya}`,fill:'none',stroke:'var(--t)','stroke-dasharray':'4 3','stroke-width':1},rays);
+  el('ellipse',{cx:40,cy:ya,rx:7,ry:4,fill:'none',stroke:'var(--t)','stroke-dasharray':'2 2'},rays);
+  el('polyline',{points:`40,${ys} 340,${yl} 640,${cy}`,fill:'none',stroke:'#E8593C','stroke-width':2,'stroke-linejoin':'round'},rays)})}
+function drawCurve(){const xs=curvePts.map(p=>p.x),max=Math.max(2,...curvePts.map(p=>p.mu),...curvePts.map(p=>p.th||1));const top=Math.min(30,Math.ceil(max));
+ $('ymax').textContent='×'+top;const X=x=>50+(x+W)/(2*W)*610,Y=m=>140-(Math.min(m,top)-1)/(top-1)*125;
+ $('measLine').setAttribute('points',curvePts.map(p=>X(p.x).toFixed(1)+','+Y(p.mu).toFixed(1)).join(' '));
+ $('theoryLine').setAttribute('points',curvePts.filter(p=>p.th).map(p=>X(p.x).toFixed(1)+','+Y(p.th).toFixed(1)).join(' '));
+ $('curveHint').textContent=curvePts.length?'':'Press “Animate a pass” to record a light curve'}
+function setMass(){const v=+$('mass').value;const m=Math.pow(10,(v-50)/50);thetaE=0.75*Math.sqrt(m)*1.0;$('massv').textContent='×'+m.toFixed(m<1?2:1);render()}
+let dragging=false;
+function posFrom(e){const r=$('lensed').getBoundingClientRect();return{x:Math.max(-W,Math.min(W,((e.clientX-r.left)/r.width-.5)*2*W)),y:Math.max(-W,Math.min(W,((e.clientY-r.top)/r.height-.5)*2*W))}}
+$('lensed').addEventListener('pointerdown',e=>{dragging=true;stopAnim();$('lensed').setPointerCapture(e.pointerId);lens=posFrom(e);render()});
+$('lensed').addEventListener('pointermove',e=>{if(!dragging)return;lens=posFrom(e);render()});
+$('lensed').addEventListener('pointerup',()=>dragging=false);
+$('mass').oninput=setMass;
+$('ring').onchange=render;$('truePos').onchange=()=>{makeTexture();render()};
+$('center').onclick=()=>{stopAnim();lens={x:0,y:0};render()};
+document.querySelectorAll('#srcBtns button').forEach(b=>b.onclick=()=>{src=b.dataset.s;document.querySelectorAll('#srcBtns button').forEach(x=>x.setAttribute('aria-pressed',x===b));makeTexture();curvePts=[];drawCurve();render()});
+function stopAnim(){if(anim){cancelAnimationFrame(anim.id);anim=null;$('pass').textContent='Animate a pass'}}
+$('pass').onclick=()=>{if(anim){stopAnim();return}const y0=Math.abs(lens.y)<0.05?0.3*thetaE:lens.y;curvePts=[];const t0=performance.now(),dur=7000;$('pass').textContent='Stop';
+ anim={};const tick=now=>{const f=Math.min(1,(now-t0)/dur);lens={x:-W*0.92+f*W*1.84,y:y0};const mu=render(),u=Math.hypot(lens.x,lens.y)/thetaE;
+  curvePts.push({x:lens.x,mu,th:src==='star'?(u*u+2)/(u*Math.sqrt(u*u+4)):null});drawCurve();if(f<1)anim.id=requestAnimationFrame(tick);else stopAnim()};anim.id=requestAnimationFrame(tick)};
+// Deflection calculator
+const RS_SUN_KM=2.9532,LY_KM=9.4607e12;
+const PRE={sun:[0,Math.log10(696340)],earth:[Math.log10(3.003e-6),Math.log10(6371)],jupiter:[Math.log10(9.55e-4),Math.log10(69911)],wd:[Math.log10(1.02),Math.log10(5800)],ns:[Math.log10(1.4),Math.log10(12)],galaxy:[12,Math.log10(3e4*LY_KM)],cluster:[15,Math.log10(5e5*LY_KM)]};
+function fmtAngle(rad){const as=rad*206264.806;if(rad>0.0175)return (rad*57.2958).toFixed(1)+'°';if(as>=60)return (as/60).toFixed(1)+' arcmin';if(as>=0.01)return as.toFixed(as<1?3:2)+'″';const mas=as*1000;if(mas>=0.01)return mas.toFixed(mas<1?3:2)+' mas';return (mas*1000).toFixed(2)+' µas'}
+function fmtMass(lg){const m=Math.pow(10,lg);if(lg<-2)return (m/3.003e-6).toPrecision(3)+' Earths';if(lg<3)return m.toPrecision(3)+' Suns';return '10^'+lg.toFixed(1)+' Suns'}
+const nice=v=>Number(v.toPrecision(3)).toLocaleString('en');
+function fmtDist(lg){const km=Math.pow(10,lg);if(km<1e9)return nice(km)+' km';const ly=km/LY_KM;return ly<1?nice(km/1.496e8)+' AU':nice(ly)+' ly'}
+function fmtLen(m){return m<1?nice(m*100)+' cm':m<1000?nice(m)+' m':nice(m/1000)+' km'}
+function calc(){const lm=+$('cm').value,lb=+$('cb').value,rs=RS_SUN_KM*Math.pow(10,lm),b=Math.pow(10,lb),a=2*rs/b;
+ $('cmv').textContent=fmtMass(lm);$('cbv').textContent=fmtDist(lb);$('aE').textContent=fmtAngle(a);$('aN').textContent=fmtAngle(a/2);
+ $('aC').textContent=a>0.05?'clearly visible by eye':'a 2.5 cm coin seen from '+fmtLen(0.025/a);
+ $('cw').textContent=b<1.5*rs?'Closer than 1.5 Schwarzschild radii: light would be captured. This is black-hole territory, beyond the simple formula.':a>0.1?'Gravity this strong needs the full theory; the simple formula is only a rough guide here.':'';
+ document.querySelectorAll('#presets button').forEach(x=>{const p=PRE[x.dataset.p];x.setAttribute('aria-pressed',Math.abs(p[0]-lm)<.001&&Math.abs(p[1]-lb)<.001)})}
+document.querySelectorAll('#presets button').forEach(b=>b.onclick=()=>{const p=PRE[b.dataset.p];$('cm').value=p[0];$('cb').value=p[1];calc()});
+$('cm').oninput=calc;$('cb').oninput=calc;
+makeTexture();setMass();drawCurve();calc();
+</script>
+</body>
+</html>
