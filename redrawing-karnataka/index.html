@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Same 2024 Lok Sabha votes, different boundaries: how redrawing Karnataka's 28 or 42 seats can tilt the result either way.">
 <style>body{margin:0}[hidden]{display:none!important}</style>
+
 <title>Redrawing Karnataka</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -179,6 +180,18 @@ ul.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 8
 .writeup .resline { font-family: var(--font-mono); font-size: .9rem; padding: 8px 10px; background: var(--bg); border-radius: 4px; }
 .writeup.nda h3 { color: var(--nda); }
 #wNDA h3 { color: var(--nda); } #wINC h3 { color: var(--inc); }
+.stratgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 820px) { .stratgrid { grid-template-columns: 1fr; } }
+.strat { display: grid; gap: 10px; align-content: start; }
+.strat p { font-size: .9rem; }
+.strat .showB { justify-self: start; }
+.minigrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.mini { display: grid; gap: 6px; padding: 10px; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; text-align: left; cursor: pointer; min-width: 0; }
+.mini:hover { border-color: var(--accent); }
+.mini svg { width: 100%; height: auto; display: block; }
+.mini .mt { font-size: .78rem; color: var(--muted); line-height: 1.3; min-height: 2.6em; }
+.mini .ms { font-family: var(--font-display); font-size: 1.2rem; }
+path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling-stroke; }
 .acchip { font-size: .76rem; padding: 2px 7px; border-radius: 3px; }
 .acchip.nda { background: var(--nda-1); color: #3A2208; }
 .acchip.inc { background: var(--inc-1); color: #0E2340; }
@@ -226,7 +239,10 @@ ul.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 8
     <p>Pick a format and a side. The page compares the map drawn for that side with the neutral map in the same format and breaks the difference into four steps. All figures come from the real 2024 assembly-segment results.</p>
     <div class="controls">
       <label>Format <select id="anFmt"><option value="28">28 seats (today's count)</option><option value="42" selected>42 seats (new bill)</option></select></label>
-      <label>Drawn to favour <select id="anDir"><option value="nda">NDA (BJP + JD(S))</option><option value="inc">INC</option></select></label>
+      <label>Map <select id="anDir">
+        <option value="nda">NDA · balanced</option><option value="ndaC">NDA · maximum</option>
+        <option value="incS">INC · subtle</option><option value="inc">INC · balanced</option>
+        <option value="incR">INC · southern focus</option><option value="incC">INC · maximum</option></select></label>
     </div>
     <div id="anatomy" class="anatomy"></div>
   </section>
@@ -239,6 +255,24 @@ ul.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 8
       <article id="wNDA" class="card"></article>
       <article id="wINC" class="card"></article>
     </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">Maximising for INC</span>
+    <h2>Four ways to draw the map for Congress</h2>
+    <p>INC won 46.8% of the two-party vote in 2024 but only 9 of 28 seats. Each map below starts from the neutral map and redraws boundaries to raise INC's seat count under a different constraint. All of them use the real 2024 votes and stay within the formal rules.</p>
+    <div class="seg" id="incFmt" role="group" aria-label="Seat format for INC strategies"><button data-f="28">28 seats (today)</button><button data-f="42">42 seats (new bill)</button></div>
+    <div class="stratgrid" id="incCards"></div>
+    <div class="card" id="incSummary" style="display:grid;gap:10px"></div>
+  </section>
+
+  <section>
+    <span class="eyebrow">Comparative view</span>
+    <h2>Every map, side by side</h2>
+    <div class="seg" id="cmpFmt" role="group" aria-label="Seat format for comparison"><button data-f="28">28 seats (today)</button><button data-f="42">42 seats (new bill)</button></div>
+    <div class="minigrid" id="cmpGrid"></div>
+    <div class="card" style="overflow-x:auto"><table class="tbl wide" id="cmpTable"></table></div>
+    <p class="small" id="cmpNote"></p>
   </section>
 
   <section>
@@ -361,11 +395,19 @@ ul.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 8
   const PLAN_LABELS = {
     current: '2024 boundaries · 28 seats',
     neutral28: '28 seats · neutral map',
-    nda28: '28 seats · drawn to favour NDA',
-    inc28: '28 seats · drawn to favour INC',
+    nda28: '28 seats · NDA balanced',
+    ndaC28: '28 seats · NDA maximum',
+    inc28: '28 seats · INC balanced',
+    incS28: '28 seats · INC subtle',
+    incR28: '28 seats · INC southern focus',
+    incC28: '28 seats · INC maximum',
     neutral: '42 seats · neutral map',
-    nda: '42 seats · drawn to favour NDA',
-    inc: '42 seats · drawn to favour INC',
+    nda: '42 seats · NDA balanced',
+    ndaC: '42 seats · NDA maximum',
+    inc: '42 seats · INC balanced',
+    incS: '42 seats · INC subtle',
+    incR: '42 seats · INC southern focus',
+    incC: '42 seats · INC maximum',
     custom: '42 seats · your edits'
   };
   const plans = { ...D.plans };
@@ -642,7 +684,118 @@ ul.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 8
       `<b>In this demo:</b> the NDA-favouring map leaves INC with 43–48% in ${cracked.length} seats, close everywhere and winning nowhere. NDA goes from ${ne.nN} seats on the neutral map to ${an.nN}, and INC's ${an.nI} remaining seats are won with an average of ${pct(an.live.filter(s => s.win === 'inc').reduce((m, s) => m + s.winShare, 0) / an.nI, 0)}.`;
   }
 
-  const KEYS = { 28: { neutral: 'neutral28', nda: 'nda28', inc: 'inc28' }, 42: { neutral: 'neutral', nda: 'nda', inc: 'inc' } };
+  const KEYS = {
+    28: { neutral: 'neutral28', nda: 'nda28', inc: 'inc28', ndaC: 'ndaC28', incS: 'incS28', incR: 'incR28', incC: 'incC28' },
+    42: { neutral: 'neutral', nda: 'nda', inc: 'inc', ndaC: 'ndaC', incS: 'incS', incR: 'incR', incC: 'incC' }
+  };
+  const VAR = {
+    nda: { fav: 'nda', short: 'NDA · balanced' }, ndaC: { fav: 'nda', short: 'NDA · maximum' },
+    incS: { fav: 'inc', short: 'INC · subtle' }, inc: { fav: 'inc', short: 'INC · balanced' },
+    incR: { fav: 'inc', short: 'INC · southern focus' }, incC: { fav: 'inc', short: 'INC · maximum' }
+  };
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  // ACs that end up outside their best-matching neutral seat (greedy overlap matching)
+  function movedFrom(pA, pB) {
+    const ov = new Map();
+    pA.forEach((a, i) => { const k = a + ':' + pB[i]; ov.set(k, (ov.get(k) || 0) + 1); });
+    const pairs = [...ov.entries()].map(([k, c]) => [...k.split(':').map(Number), c]).sort((x, y) => y[2] - x[2]);
+    const ua = new Set(), ub = new Set(); let kept = 0;
+    pairs.forEach(([a, b, c]) => { if (!ua.has(a) && !ub.has(b)) { ua.add(a); ub.add(b); kept += c; } });
+    return pA.length - kept;
+  }
+  function breakEven(ne, ti, fav) {
+    const at = (an, sw) => an.live.filter(s => ((fav === 'nda' ? s.share : 1 - s.share) + sw / 100) > 0.5).length;
+    if (at(ti, 0) <= at(ne, 0)) return null;
+    for (let sw = 0; sw >= -15; sw -= 0.5) if (at(ti, sw) <= at(ne, sw)) return Math.abs(sw);
+    return 15;
+  }
+  function segToggle(id, initial, onChange) {
+    const box = document.getElementById(id);
+    const set = v => { box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === String(v))); onChange(+v); };
+    box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => set(b.dataset.f)));
+    set(initial);
+  }
+
+  // ---------- INC strategies ----------
+  const INC_STRATS = [
+    ['incS', 'Subtle', 'Boundaries are kept almost as tidy as the neutral map, with at most 5% more boundary length. A few constituencies at the edges of close seats change hands. A tilt this small is the hardest to spot.'],
+    ['inc', 'Balanced', 'Boundaries may be up to 25% more jagged than the neutral map. This is the INC map used in the rest of the page.'],
+    ['incR', 'Southern focus', 'Every seat touching the northern divisions is left exactly as on the neutral map. Only seats wholly inside the Bengaluru and Mysuru divisions are redrawn. This shows how far a change limited to a few districts can go while most of the map looks untouched.'],
+    ['incC', 'Maximum', 'No limit on shape. The only rules are contiguity and ±10% seat size. This is roughly the most INC can get from these votes when assembly constituencies are kept whole.']
+  ];
+  function incSection(fmt) {
+    const ne = analyse(plans[KEYS[fmt].neutral]);
+    const ens = D.ensemble[fmt], eLo = Math.min(...ens), eHi = Math.max(...ens);
+    const rows = INC_STRATS.map(([v, name, desc]) => {
+      const key = KEYS[fmt][v]; if (!plans[key]) return null;
+      const ti = analyse(plans[key]);
+      return { v, key, name, desc, ti, moved: movedFrom(plans[KEYS[fmt].neutral], plans[key]), be: breakEven(ne, ti, 'inc'), outside: ti.nN < eLo || ti.nN > eHi };
+    }).filter(Boolean);
+    document.getElementById('incCards').innerHTML = rows.map(r => `
+      <div class="card strat">
+        <div class="exhead"><h3>${r.name}</h3><span class="num">${fmt} seats</span></div>
+        <div class="score"><div><span class="n inc">${r.ti.nI}</span><span class="lbl">INC seats (neutral ${ne.nI})</span></div><div><span class="n nda">${r.ti.nN}</span><span class="lbl">NDA seats (neutral ${ne.nN})</span></div></div>
+        <p>${r.desc}</p>
+        <table class="tbl"><tbody>
+          <tr><td>Constituencies moved from the neutral map</td><td class="num">${r.moved} of 224</td></tr>
+          <tr><td>Average seat spread</td><td class="num">${r.ti.spreadKm.toFixed(0)} km (neutral ${ne.spreadKm.toFixed(0)})</td></tr>
+          <tr><td>Efficiency gap</td><td class="num">${pct(Math.abs(r.ti.eg))} → ${r.ti.eg > 0 ? 'INC' : 'NDA'}</td></tr>
+          <tr><td>INC seats won with less than 5 pts</td><td class="num">${r.ti.live.filter(s => s.win === 'inc' && s.narrow).length}</td></tr>
+          <tr><td>Swing against INC that erases the gain</td><td class="num">${r.be === null ? 'no gain' : '≈' + r.be + ' pts'}</td></tr>
+          <tr><td>Inside the neutral range (${eLo}–${eHi} NDA)?</td><td class="num">${r.outside ? '<b style="color:var(--warn)">No</b>' : 'Yes'}</td></tr>
+        </tbody></table>
+        <button data-key="${r.key}" class="showB">Show on the right-hand map</button>
+      </div>`).join('');
+    document.querySelectorAll('#incCards .showB').forEach(b => b.addEventListener('click', () => {
+      setPlan(B, b.dataset.key); document.querySelector('.verdict').scrollIntoView({ behavior: 'auto' });
+    }));
+    const lo = rows[0], hi = rows[rows.length - 1], reg = rows.find(r => r.v === 'incR'), bal = rows.find(r => r.v === 'inc');
+    const ceilNote = bal && hi.ti.nI === bal.ti.nI
+      ? ` Removing the shape limit adds no seats beyond the balanced map. With whole assembly constituencies and the ±10% size rule, about ${hi.ti.nI} of ${fmt} is the ceiling for INC on these votes.`
+      : bal ? ` Removing the shape limit adds ${hi.ti.nI - bal.ti.nI} seat${hi.ti.nI - bal.ti.nI === 1 ? '' : 's'} over the balanced map. That is roughly the ceiling for INC on these votes.` : '';
+    document.getElementById('incSummary').innerHTML = `
+      <p>INC's problem on these votes is geography, not numbers. Its 2024 vote is packed into the Kalaburagi division and central Bengaluru, so a neutral ${fmt}-seat map gives it ${ne.nI} seats for ${pct(1 - NDA_SHARE)} of the vote. Every INC strategy does the same thing: it takes those surplus votes and spreads them into nearby seats where NDA is only a few points ahead.</p>
+      <p>The trade-off is visibility. The subtle map gets INC to ${lo.ti.nI} seats while moving ${lo.moved} constituencies. The maximum map reaches ${hi.ti.nI}, but moves ${hi.moved} constituencies and stretches seats to an average spread of ${hi.ti.spreadKm.toFixed(0)} km, against ${ne.spreadKm.toFixed(0)} km for the neutral map.${ceilNote} ${reg ? `The southern-focus map reaches ${reg.ti.nI} without touching any seat that reaches into the north. A reviewer looking only at north Karnataka would see nothing unusual.` : ''}</p>
+      ${rows.filter(r => !r.outside && r.ti.nI > ne.nI).length ? `<p><b>The quiet tilts pass the outlier test.</b> ${cap(listNames(rows.filter(r => !r.outside && r.ti.nI > ne.nI).map(r => `the ${r.name.toLowerCase()} map (+${r.ti.nI - ne.nI} INC)`)))} ${rows.filter(r => !r.outside && r.ti.nI > ne.nI).length === 1 ? 'falls' : 'fall'} inside the range of neutral maps, so comparing seat counts with neutral maps would not flag ${rows.filter(r => !r.outside && r.ti.nI > ne.nI).length === 1 ? 'it' : 'them'}. Catching a small tilt needs seat-by-seat review of the draft against neutral alternatives, which is why published data and public objections matter.</p>` : ''}
+      <p>Every INC map is fragile. Its extra seats are won narrowly, so a swing of a few points against INC removes the gain, and a larger swing turns the extra seats into NDA wins. Real redraws would also have to respect reserved SC/ST seats, which this model ignores.</p>`;
+  }
+
+  // ---------- comparison grid ----------
+  function compareSection(fmt) {
+    const keys = fmt === 28 ? ['current', 'neutral28', 'ndaC28', 'nda28', 'incS28', 'inc28', 'incR28', 'incC28'] : ['neutral', 'ndaC', 'nda', 'incS', 'inc', 'incR', 'incC'];
+    const neKey = KEYS[fmt].neutral, ne = analyse(plans[neKey]);
+    const ens = D.ensemble[fmt], eLo = Math.min(...ens), eHi = Math.max(...ens);
+    const varOf = k => Object.keys(KEYS[fmt]).find(v => KEYS[fmt][v] === k);
+    const grid = document.getElementById('cmpGrid'); grid.innerHTML = '';
+    const tableRows = [];
+    keys.filter(k => plans[k]).forEach(k => {
+      const an = analyse(plans[k]);
+      const card = document.createElement('button'); card.className = 'mini'; card.type = 'button';
+      card.setAttribute('aria-label', `Show ${PLAN_LABELS[k]} on the right-hand map`);
+      const svg = el('svg', { viewBox: `0 0 ${D.W} ${D.H}`, role: 'img' });
+      ACS.forEach((a, i) => { const s = an.seats[plans[k][i]]; el('path', { d: a.d, class: 'acm', style: `fill:var(--${s.win}-${s.tone + 1})` }, svg); });
+      const title = document.createElement('span'); title.className = 'mt'; title.textContent = cap(PLAN_LABELS[k].replace(/^\d+ seats · /, ''));
+      const sc = document.createElement('span'); sc.className = 'ms';
+      sc.innerHTML = `<b style="color:var(--nda)">${an.nN}</b> – <b style="color:var(--inc)">${an.nI}</b>`;
+      card.append(title, svg, sc);
+      card.addEventListener('click', () => { setPlan(B, k); document.querySelector('.verdict').scrollIntoView({ behavior: 'auto' }); });
+      grid.appendChild(card);
+      const v = varOf(k), fav = v && VAR[v] ? VAR[v].fav : null;
+      const be = fav ? breakEven(ne, an, fav) : null;
+      tableRows.push({ k, an, moved: k === neKey ? 0 : movedFrom(plans[neKey], plans[k]), be, fav, inside: an.nN >= eLo && an.nN <= eHi });
+    });
+    document.getElementById('cmpTable').innerHTML = `
+      <thead><tr><th>Map</th><th class="num">NDA</th><th class="num">INC</th><th class="num">Efficiency gap</th><th class="num">Packed (NDA/INC)</th><th class="num">Won by &lt;5 pts</th><th class="num">Moved vs neutral</th><th class="num">Seat spread</th><th class="num">Swing that erases tilt</th><th class="num">Neutral range?</th></tr></thead>
+      <tbody>${tableRows.map(r => `<tr>
+        <td>${cap(PLAN_LABELS[r.k].replace(/^\d+ seats · /, ''))}</td>
+        <td class="num">${r.an.nN}</td><td class="num">${r.an.nI}</td>
+        <td class="num"${Math.abs(r.an.eg) > 0.07 ? ' style="color:var(--warn)"' : ''}>${pct(Math.abs(r.an.eg))} → ${r.an.eg > 0 ? 'INC' : 'NDA'}</td>
+        <td class="num">${r.an.packedN}/${r.an.packedI}</td><td class="num">${r.an.narrow}</td>
+        <td class="num">${r.k === 'current' ? '—' : r.moved}</td><td class="num">${r.an.spreadKm.toFixed(0)} km</td>
+        <td class="num">${r.fav ? (r.be === null ? 'no gain' : '≈' + r.be + ' pts vs ' + party(r.fav)) : '—'}</td>
+        <td class="num">${r.inside ? 'Inside' : '<b style="color:var(--warn)">Outside</b>'}</td></tr>`).join('')}</tbody>`;
+    document.getElementById('cmpNote').textContent = `Neutral ${fmt}-seat maps give NDA ${eLo}–${eHi} seats. Every map uses the same ${fmtIN(TOT)} two-party votes. Click a map to open it in the right-hand panel at the top.`;
+  }
   function drawHist(fmt) {
     const ens = D.ensemble[fmt]; if (!ens || !ens.length) return;
     const KK = KEYS[fmt];
@@ -798,9 +951,9 @@ ul.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 8
   }
 
   function anatomy() {
-    const fmt = +document.getElementById('anFmt').value, fav = document.getElementById('anDir').value;
+    const fmt = +document.getElementById('anFmt').value, vsel = document.getElementById('anDir').value, fav = VAR[vsel].fav;
     const opp = fav === 'nda' ? 'inc' : 'nda';
-    const ne = analyse(plans[KEYS[fmt].neutral]), ti = analyse(plans[KEYS[fmt][fav]]);
+    const ne = analyse(plans[KEYS[fmt].neutral]), ti = analyse(plans[KEYS[fmt][vsel]]);
     const sN = stats(ne, fav), sT = stats(ti, fav);
     const F = party(fav), O = party(opp);
     const gain = sT.favSeats - sN.favSeats;
@@ -847,7 +1000,7 @@ ul.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 8
       <div class="anhead">
         <div><span class="k">Neutral ${fmt}-seat map</span><span class="big"><span style="color:var(--nda)">${ne.nN}</span> – <span style="color:var(--inc)">${ne.nI}</span></span></div>
         <span class="arrow">→</span>
-        <div><span class="k">Drawn to favour ${F}</span><span class="big"><span style="color:var(--nda)">${ti.nN}</span> – <span style="color:var(--inc)">${ti.nI}</span></span></div>
+        <div><span class="k">Drawn for ${VAR[vsel].short}</span><span class="big"><span style="color:var(--nda)">${ti.nN}</span> – <span style="color:var(--inc)">${ti.nI}</span></span></div>
         <p>${F} gains <b>${gain} seat${gain === 1 ? '' : 's'}</b> without a single vote changing. Both maps follow the same rules: ${fmt} seats, all contiguous, all within ±10% of average size. <button id="anShow">Show these two maps side by side</button></p>
       </div>
 
@@ -911,7 +1064,7 @@ ul.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 8
       <div class="exgrid">${exHtml}</div>`;
     writeup(fmt);
     document.getElementById('anShow').addEventListener('click', () => {
-      setPlan(A, KEYS[fmt].neutral); setPlan(B, KEYS[fmt][fav]);
+      setPlan(A, KEYS[fmt].neutral); setPlan(B, KEYS[fmt][vsel]);
       document.querySelector('.verdict').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });
   }
@@ -923,6 +1076,8 @@ ul.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 8
   render(A); render(B); updateAll(); updateExamples(); drawHist(42); anatomy();
   document.querySelectorAll('#histFmt button').forEach(b => b.addEventListener('click', () => drawHist(+b.dataset.f)));
   ['anFmt', 'anDir'].forEach(id => document.getElementById(id).addEventListener('change', anatomy));
+  segToggle('incFmt', 42, incSection);
+  segToggle('cmpFmt', 42, compareSection);
   document.getElementById('editBtn').addEventListener('click', () => editing ? stopEdit() : startEdit());
   document.getElementById('resetBtn').addEventListener('click', () => { plans.custom = plans.neutral.slice(); B.selSeat = null; render(B); updateAll(); msg('Reset to the neutral map. Click a constituency to pick its seat.'); });
 })();
