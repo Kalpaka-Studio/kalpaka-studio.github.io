@@ -111,6 +111,12 @@ section > p { color: var(--ink); }
 .hist .mk text { fill: var(--ink); font-weight: 500; }
 
 /* seat list */
+.seatcols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+@media (max-width: 900px) { .seatcols { grid-template-columns: 1fr; } }
+.seatcard { display: grid; gap: 10px; }
+.seatsel { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.seatsel select { flex: 1 1 12em; min-width: 0; }
+.seatsum .score .n { font-size: 1.8rem; }
 .seatlist { display: grid; gap: 2px; max-height: 560px; overflow-y: auto; padding-right: 4px; }
 .seatrow { display: grid; grid-template-columns: 2.6em minmax(0, 9em) minmax(0, 1fr) 4.6em; gap: 8px; align-items: center; font-size: .82rem; padding: 3px 4px; border-radius: 3px; cursor: default; }
 .seatrow:hover { background: var(--accent-soft); }
@@ -299,11 +305,22 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
 
   <section>
     <span class="eyebrow">Seat by seat</span>
-    <h2 id="seatTitle">Seats in the right-hand map</h2>
+    <h2>Seats in the NDA map and the INC map</h2>
+    <div class="seatcols">
+      <div class="card seatcard">
+        <label class="seatsel"><span class="tag" style="background:var(--nda-1);color:#3A2208">Favours NDA</span><select id="slSelA" aria-label="Map for the left seat list"></select></label>
+        <div class="seatsum" id="seatSumA"></div>
+        <div class="seatlist" id="seatlistA"></div>
+      </div>
+      <div class="card seatcard">
+        <label class="seatsel"><span class="tag" style="background:var(--inc-1);color:#0E2340">Favours INC</span><select id="slSelB" aria-label="Map for the right seat list"></select></label>
+        <div class="seatsum" id="seatSumB"></div>
+        <div class="seatlist" id="seatlistB"></div>
+      </div>
+    </div>
     <div class="twocol">
-      <div class="card"><div class="seatlist" id="seatlist"></div></div>
       <div style="display:grid;gap:10px">
-        <p>Each bar shows the NDA share of the two-party vote in one seat; the line marks 50%. Hover a row to find the seat on the right-hand map.</p>
+        <p>Each bar shows the NDA share of the two-party vote in one seat; the line marks 50%. Seats are sorted from most NDA to most INC. Hover a row to find the seat on the right-hand map at the top, when that map is the one shown there.</p>
         <p>In a fair map, seat shares spread out roughly in line with the vote. In a tilted map, the favoured side wins a long run of seats at 52–57%. Those margins are small but safe. The other side's voters are either <b>packed</b> into a few seats (60% or more) or left as 43–48% minorities everywhere else.</p>
         <div class="legend"><span><i style="background:var(--nda-3)"></i>NDA seat</span><span><i style="background:var(--inc-3)"></i>INC seat</span><span><i class="h"></i>Packed: winner has 60% or more</span></div>
       </div>
@@ -656,8 +673,30 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
   }
 
   function updateSeatList() {
-    const an = B.an;
-    document.getElementById('seatTitle').textContent = `Seats in “${PLAN_LABELS[B.key]}”`;
+    [['A', 'nda'], ['B', 'inc']].forEach(([side, def]) => {
+      const sel = document.getElementById('slSel' + side);
+      if (!sel.options.length) {
+        sel.innerHTML = Object.entries(PLAN_LABELS).filter(([k]) => k !== 'custom')
+          .map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+        sel.value = def;
+        sel.addEventListener('change', () => renderSeatList(side, sel.value));
+      }
+      renderSeatList(side, sel.value);
+    });
+  }
+  function renderSeatList(side, key) {
+    if (!plans[key]) return;
+    const an = analyse(plans[key]);
+    const ne = analyse(plans[an.K === 28 ? 'neutral28' : 'neutral']);
+    const sumWin = p => an.live.filter(s => s.win === p);
+    const avg = arr => arr.length ? arr.reduce((m, s) => m + s.winShare, 0) / arr.length : 0;
+    document.getElementById('seatSum' + side).innerHTML = `
+      <div class="score">
+        <div><span class="n nda">${an.nN}</span><span class="lbl">NDA (neutral ${ne.nN})</span></div>
+        <div><span class="n inc">${an.nI}</span><span class="lbl">INC (neutral ${ne.nI})</span></div>
+      </div>
+      <p class="small">NDA wins at ${pct(avg(sumWin('nda')), 0)} on average, INC at ${pct(avg(sumWin('inc')), 0)}. ${an.packedN + an.packedI} packed, ${an.narrow} won by under 5 points. Efficiency gap ${pct(Math.abs(an.eg))} → ${an.eg > 0 ? 'INC' : 'NDA'}.</p>`;
+    const box = document.getElementById('seatlist' + side);
     const rows = [...an.live].sort((x, y) => y.share - x.share).map(s => `
       <div class="seatrow" tabindex="0" data-k="${s.k}">
         <span class="num">#${s.no}</span>
@@ -665,11 +704,12 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
         <span class="bar" aria-label="NDA ${pct(s.share)}"><b style="width:${(s.share * 100).toFixed(1)}%"></b></span>
         ${s.packed ? '<span class="pill packed">PACKED</span>' : s.narrow ? '<span class="pill narrow">NARROW</span>' : `<span class="num small">${pct(s.share, 0)}</span>`}
       </div>`).join('');
-    const box = document.getElementById('seatlist'); box.innerHTML = rows;
+    box.innerHTML = rows;
     box.querySelectorAll('.seatrow').forEach(r => {
       const k = +r.dataset.k;
-      r.addEventListener('mouseenter', () => hover(B, k)); r.addEventListener('focus', () => hover(B, k));
-      r.addEventListener('mouseleave', () => hover(B, null)); r.addEventListener('blur', () => hover(B, null));
+      const on = () => { if (B.key === key) hover(B, k); }, off = () => { if (B.key === key) hover(B, null); };
+      r.addEventListener('mouseenter', on); r.addEventListener('focus', on);
+      r.addEventListener('mouseleave', off); r.addEventListener('blur', off);
     });
   }
 
