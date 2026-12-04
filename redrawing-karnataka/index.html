@@ -1,0 +1,929 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Same 2024 Lok Sabha votes, different boundaries: how redrawing Karnataka's 28 or 42 seats can tilt the result either way.">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>Redrawing Karnataka</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout: gazette-style single column; the before/after maps sit side by side as the centrepiece, explainers stack below. */
+:root {
+  --bg: #F3F4F7;
+  --surface: #FFFFFF;
+  --ink: #1B1D2A;
+  --muted: #5B5F73;
+  --rule: #D9DBE4;
+  --accent: #5B3E96;          /* indelible-ink violet */
+  --accent-soft: #ECE6F6;
+  --nda: #E07A1F; --nda-1: #F7C99B; --nda-2: #F0A65E; --nda-3: #E07A1F; --nda-4: #B85F0E;
+  --inc: #2F6CB3; --inc-1: #B6CEEE; --inc-2: #7FA8DD; --inc-3: #4A84CC; --inc-4: #23589A;
+  --warn: #B3261E;
+  --hatch: rgba(20,20,30,.42);
+  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12131B; --surface: #1B1D28; --ink: #E9EAF2; --muted: #A2A6BA; --rule: #2E3142;
+    --accent: #B79BEA; --accent-soft: #2A2340; --warn: #F2867E; --hatch: rgba(10,10,16,.55);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12131B; --surface: #1B1D28; --ink: #E9EAF2; --muted: #A2A6BA; --rule: #2E3142;
+  --accent: #B79BEA; --accent-soft: #2A2340; --warn: #F2867E; --hatch: rgba(10,10,16,.55);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 40px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(2.1rem, 5vw, 3.3rem); font-weight: 700; letter-spacing: -.01em; }
+h2 { font-size: 1.6rem; font-weight: 600; }
+h3 { font-size: 1.1rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+.eyebrow { font-family: var(--font-mono); font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.mono, .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+a { color: var(--accent); }
+header { display: grid; gap: 14px; }
+.lede { font-size: 1.12rem; color: var(--ink); }
+.notice { font-size: .88rem; color: var(--muted); border-left: 3px solid var(--accent); padding: 4px 0 4px 12px; max-width: 80ch; }
+
+/* verdict strip */
+.verdict { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 22px; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 16px 18px; }
+.verdict .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 600; }
+.verdict .arrow { color: var(--muted); font-family: var(--font-mono); }
+.verdict .same { color: var(--muted); font-size: .9rem; flex-basis: 100%; }
+
+/* compare panels */
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 900px) { .compare { grid-template-columns: 1fr; } }
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 16px; display: grid; gap: 12px; min-width: 0; align-content: start; }
+.panel-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.tag { font-family: var(--font-mono); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 3px; background: var(--accent-soft); color: var(--accent); }
+select, button { font: inherit; font-size: .9rem; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 4px; padding: 6px 10px; }
+button { cursor: pointer; }
+button:hover, select:hover { border-color: var(--accent); }
+button:focus-visible, select:focus-visible, .seatrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.score { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.score .n { font-family: var(--font-display); font-size: 2.3rem; font-weight: 700; line-height: 1; }
+.score .lbl { font-size: .8rem; color: var(--muted); display: block; }
+.score .nda { color: var(--nda); } .score .inc { color: var(--inc); }
+.seatstrip { display: flex; flex-wrap: wrap; gap: 2px; }
+.seatstrip i { width: 11px; height: 11px; border-radius: 2px; display: block; }
+.mapbox { position: relative; }
+.mapbox svg.main { width: 100%; height: auto; display: block; }
+.inset { position: absolute; left: 0; top: 0; width: 29%; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; }
+.inset svg { width: 100%; height: auto; display: block; }
+.inset .cap { position: absolute; top: 4px; left: 6px; font-family: var(--font-mono); font-size: .66rem; color: var(--muted); letter-spacing: .05em; text-transform: uppercase; }
+path.ac { stroke: var(--surface); stroke-width: .35; vector-effect: non-scaling-stroke; transition: opacity .15s; cursor: pointer; }
+path.hat { fill: url(#hatch); pointer-events: none; }
+.dim path.ac:not(.hl) { opacity: .28; }
+path.ac.sel { stroke: var(--ink); stroke-width: 1.4; }
+.seatlabel { font-family: var(--font-mono); font-size: 9px; fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 2.4px; pointer-events: none; text-anchor: middle; dominant-baseline: middle; }
+.inset .seatlabel { font-size: 3px; stroke-width: .8px; }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px 14px; border-top: 1px solid var(--rule); padding-top: 12px; }
+@media (max-width: 520px) { .metrics { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+.metric .k { font-size: .74rem; color: var(--muted); display: block; line-height: 1.3; }
+.metric .v { font-family: var(--font-mono); font-size: .98rem; font-variant-numeric: tabular-nums; }
+.metric .v.bad { color: var(--warn); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .78rem; color: var(--muted); align-items: center; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -2px; margin-right: 4px; }
+.legend i.h { background: repeating-linear-gradient(45deg, var(--nda-3) 0 2px, var(--hatch) 2px 4px); }
+.editbar { display: grid; gap: 8px; background: var(--accent-soft); border-radius: 4px; padding: 10px 12px; font-size: .88rem; }
+.editbar .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.editmsg.bad { color: var(--warn); }
+
+/* sections */
+section { display: grid; gap: 14px; }
+section > p { color: var(--ink); }
+.twocol { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 24px; align-items: start; }
+@media (max-width: 900px) { .twocol { grid-template-columns: 1fr; } }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 16px; min-width: 0; }
+.hist svg { width: 100%; height: auto; display: block; }
+.hist text { font-family: var(--font-mono); font-size: 11px; fill: var(--muted); }
+.hist .mk text { fill: var(--ink); font-weight: 500; }
+
+/* seat list */
+.seatlist { display: grid; gap: 2px; max-height: 560px; overflow-y: auto; padding-right: 4px; }
+.seatrow { display: grid; grid-template-columns: 2.6em minmax(0, 9em) minmax(0, 1fr) 4.6em; gap: 8px; align-items: center; font-size: .82rem; padding: 3px 4px; border-radius: 3px; cursor: default; }
+.seatrow:hover { background: var(--accent-soft); }
+.seatrow .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar { position: relative; height: 12px; background: var(--inc-1); border-radius: 2px; overflow: hidden; }
+.bar b { position: absolute; left: 0; top: 0; bottom: 0; background: var(--nda-2); }
+.bar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--ink); }
+.pill { font-family: var(--font-mono); font-size: .66rem; padding: 1px 5px; border-radius: 3px; text-align: center; letter-spacing: .04em; }
+.pill.packed { background: var(--ink); color: var(--surface); }
+.pill.narrow { border: 1px solid var(--muted); color: var(--muted); }
+
+/* tactic cards */
+.tactics { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
+@media (max-width: 820px) { .tactics { grid-template-columns: 1fr; } }
+.tactics .card { display: grid; gap: 8px; align-content: start; }
+.tactics .card p { font-size: .92rem; }
+.example { font-size: .85rem; color: var(--muted); border-top: 1px dashed var(--rule); padding-top: 8px; }
+
+/* Assam timeline */
+.timeline { display: grid; gap: 0; border-left: 2px solid var(--rule); margin-left: 6px; }
+.tl { position: relative; padding: 0 0 18px 20px; display: grid; gap: 4px; }
+.tl::before { content: ""; position: absolute; left: -7px; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); }
+.tl .when { font-family: var(--font-mono); font-size: .76rem; color: var(--accent); letter-spacing: .04em; }
+.tl p { font-size: .93rem; }
+.tl .src { font-size: .78rem; color: var(--muted); }
+.contested { font-size: .78rem; font-family: var(--font-mono); color: var(--warn); }
+ol.safe { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; max-width: 75ch; }
+ul.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 80ch; font-size: .9rem; }
+.small { font-size: .85rem; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; justify-self: start; }
+.seg button { border: 0; border-radius: 0; background: var(--bg); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 20px; font-size: .88rem; color: var(--muted); }
+.controls label { display: flex; gap: 8px; align-items: center; }
+.anatomy { display: grid; gap: 18px; }
+.anhead { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 16px 18px; }
+.anhead .k { display: block; font-size: .76rem; color: var(--muted); }
+.anhead .big { font-family: var(--font-display); font-size: 2rem; font-weight: 700; line-height: 1.1; }
+.anhead .arrow { color: var(--muted); font-family: var(--font-mono); font-size: 1.3rem; }
+.anhead p { flex-basis: 100%; font-size: .93rem; }
+.anhead p button { margin-left: 6px; }
+.steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 820px) { .steps { grid-template-columns: 1fr; } }
+.step { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 10px; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 14px; }
+.step > div { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.step p { font-size: .9rem; }
+.stepno { font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; color: var(--accent); }
+.tbl { border-collapse: collapse; font-size: .84rem; width: 100%; }
+.tbl th { text-align: left; font-weight: 500; color: var(--muted); font-size: .76rem; padding: 4px 6px; border-bottom: 1px solid var(--rule); }
+.tbl th:not(:first-child) { text-align: right; }
+.tbl td { padding: 5px 6px; border-bottom: 1px solid var(--rule); }
+.tbl td.num, .tbl th.num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tbl.wide td:first-child { white-space: nowrap; }
+.exgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 820px) { .exgrid { grid-template-columns: 1fr; } }
+.exseat { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 14px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.exhead { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: .92rem; }
+.exhead .num { font-size: .82rem; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.writeup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+@media (max-width: 900px) { .writeup { grid-template-columns: 1fr; } }
+.writeup article { display: grid; gap: 12px; }
+.writeup article h3 { font-size: 1.3rem; }
+.writeup article h4 { margin: 4px 0 0; font-family: var(--font-display); font-size: .98rem; font-weight: 600; }
+.writeup article p { font-size: .93rem; }
+.writeup article ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: .9rem; }
+.writeup .resline { font-family: var(--font-mono); font-size: .9rem; padding: 8px 10px; background: var(--bg); border-radius: 4px; }
+.writeup.nda h3 { color: var(--nda); }
+#wNDA h3 { color: var(--nda); } #wINC h3 { color: var(--inc); }
+.acchip { font-size: .76rem; padding: 2px 7px; border-radius: 3px; }
+.acchip.nda { background: var(--nda-1); color: #3A2208; }
+.acchip.inc { background: var(--inc-1); color: #0E2340; }
+.acchip .num { font-size: .7rem; opacity: .8; }
+#tip { position: fixed; pointer-events: none; z-index: 20; background: var(--ink); color: var(--bg); font-size: .8rem; padding: 8px 10px; border-radius: 4px; max-width: 260px; line-height: 1.4; }
+#tip b { font-weight: 600; }
+#tip .mono { font-size: .76rem; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Delimitation (Second) Bill, 2026 · Karnataka · 28 → 42 Lok Sabha seats</span>
+    <h1>Redrawing Karnataka</h1>
+    <p class="lede">Karnataka will get 14 more Lok Sabha seats, and someone has to draw them. This page keeps every vote from the 2024 Lok Sabha election exactly where it was cast and moves only the boundaries. In both today's 28-seat format and the new 42-seat one, the same votes can be tilted toward either side.</p>
+    <p class="notice">These maps were drawn by a computer search on real 2024 assembly-segment results. They are not official or proposed maps. They show how much power the mapmaker holds when the rules leave room for it.</p>
+  </header>
+
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+
+  <div class="compare">
+    <div class="panel" id="pA"></div>
+    <div class="panel" id="pB"></div>
+  </div>
+
+  <section>
+    <span class="eyebrow">The forensic test</span>
+    <h2>Is a map an outlier?</h2>
+    <div class="twocol">
+      <div class="card" style="display:grid;gap:10px">
+        <div class="seg" id="histFmt" role="group" aria-label="Seat format"><button data-f="28" aria-pressed="false">28 seats (today)</button><button data-f="42" aria-pressed="true">42 seats (new bill)</button></div>
+        <div class="hist" id="hist"></div>
+      </div>
+      <div style="display:grid;gap:10px">
+        <p>One way to catch a rigged map is to compare it with many fair ones. The grey bars come from <span id="ensN"></span> maps that a computer drew without ever looking at votes. Every one of them follows the same rules: the same number of seats, each in one piece and within ±10% of the average size.</p>
+        <p>Neutral maps cluster in a narrow band. A map drawn to help one side lands far outside it, even though it obeys every formal rule. Expert witnesses use this method in redistricting cases abroad, and any delimitation commission could publish the same test.</p>
+        <p class="small" id="ensNote"></p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">Anatomy of a tilt</span>
+    <h2>How the same votes are turned either way</h2>
+    <p>Pick a format and a side. The page compares the map drawn for that side with the neutral map in the same format and breaks the difference into four steps. All figures come from the real 2024 assembly-segment results.</p>
+    <div class="controls">
+      <label>Format <select id="anFmt"><option value="28">28 seats (today's count)</option><option value="42" selected>42 seats (new bill)</option></select></label>
+      <label>Drawn to favour <select id="anDir"><option value="nda">NDA (BJP + JD(S))</option><option value="inc">INC</option></select></label>
+    </div>
+    <div id="anatomy" class="anatomy"></div>
+  </section>
+
+  <section>
+    <span class="eyebrow">Written analysis · <span id="wFmt">42</span>-seat format</span>
+    <h2>Tilting it toward each side</h2>
+    <p>Whoever holds the pen can run the same steps for either side. The Delimitation Commission is set up by the Union Government, but Karnataka is governed by the INC, and both parties would want a say in the draft. The two write-ups below use the same 2024 votes and the same rules. They differ only in whose seats the boundaries are drawn to maximise. Change the format in the selector above to switch between 28 and 42 seats.</p>
+    <div class="writeup">
+      <article id="wNDA" class="card"></article>
+      <article id="wINC" class="card"></article>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">How it is done</span>
+    <h2>Two moves, repeated</h2>
+    <div class="tactics">
+      <div class="card">
+        <h3>Packing</h3>
+        <p>Squeeze as many of the opponent's voters as possible into a few seats. They win those seats by huge margins, and every vote beyond 50% is wasted.</p>
+        <p class="example" id="exPack"></p>
+      </div>
+      <div class="card">
+        <h3>Cracking</h3>
+        <p>Spread the remaining opposition voters thinly across many seats, so they make up 40–48% everywhere and win nowhere.</p>
+        <p class="example" id="exCrack"></p>
+      </div>
+      <div class="card">
+        <h3>Why more seats makes it easier</h3>
+        <p>Going from 28 to 42 seats means every boundary in the state is redrawn at once. There is no old map to compare against, and each change can be defended as part of the expansion.</p>
+        <p class="example">The bill also enlarges assemblies by 50%, so mapmakers get smaller building blocks. This demo uses only today's 224 assembly constituencies, which understates how precise a real redraw could be.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">Seat by seat</span>
+    <h2 id="seatTitle">Seats in the right-hand map</h2>
+    <div class="twocol">
+      <div class="card"><div class="seatlist" id="seatlist"></div></div>
+      <div style="display:grid;gap:10px">
+        <p>Each bar shows the NDA share of the two-party vote in one seat; the line marks 50%. Hover a row to find the seat on the right-hand map.</p>
+        <p>In a fair map, seat shares spread out roughly in line with the vote. In a tilted map, the favoured side wins a long run of seats at 52–57%. Those margins are small but safe. The other side's voters are either <b>packed</b> into a few seats (60% or more) or left as 43–48% minorities everywhere else.</p>
+        <div class="legend"><span><i style="background:var(--nda-3)"></i>NDA seat</span><span><i style="background:var(--inc-3)"></i>INC seat</span><span><i class="h"></i>Packed: winner has 60% or more</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">Precedent</span>
+    <h2>Assam, 2023: the last delimitation</h2>
+    <div class="twocol">
+      <div class="timeline">
+        <div class="tl">
+          <span class="when">11 AUG 2023 · ECI FINAL ORDER</span>
+          <p>The Election Commission redrew all of Assam's constituencies using the 2001 Census. The totals stayed at 126 assembly and 14 Lok Sabha seats. Seats reserved for Scheduled Castes rose from 8 to 9, and for Scheduled Tribes from 16 to 19.</p>
+          <span class="src">Sources: <a href="https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=1947865" target="_blank" rel="noopener">PIB</a>, <a href="https://assamtribune.com/assam/eci-publishes-final-order-on-assam-delimitation-sc-st-reserved-seats-increased-1489313" target="_blank" rel="noopener">Assam Tribune</a></span>
+        </div>
+        <div class="tl">
+          <span class="when">2023 · THE CRITICISM</span>
+          <p>Opposition parties and analysts said the new map cut the number of seats where Muslim voters are decisive from about 35 to roughly 22–23. They also said Muslim-majority areas moved from Barpeta into an already huge Dhubri seat. The Chief Minister defended the order, citing tribal protections, river geography and population density.</p>
+          <span class="contested">Counts differ between sources and are disputed.</span>
+          <span class="src">Sources: <a href="https://maktoobmedia.com/features/new-map-of-exclusion-assams-delimitation-and-dilution-of-muslim-votes" target="_blank" rel="noopener">Maktoob</a>, <a href="https://khanlist.com/story/why-assams-2023-delimitation-is-in-focus-as-bill-clears-lok-292aa1b1" target="_blank" rel="noopener">Khan List</a></span>
+        </div>
+        <div class="tl">
+          <span class="when">JUNE 2024 · LOK SABHA</span>
+          <p>In Dhubri, Congress won by more than 10 lakh votes, one of the largest margins in the country. The seat had roughly 26 lakh voters, far more than most Assam seats. A record margin in an oversized seat is what packing looks like from the outside.</p>
+          <span class="src">Source: <a href="https://en.wikipedia.org/wiki/2024_Indian_general_election_in_Assam" target="_blank" rel="noopener">2024 general election in Assam</a></span>
+        </div>
+        <div class="tl">
+          <span class="when">MAY 2026 · ASSEMBLY</span>
+          <p>BJP won 82 of 126 seats, up from 60 in 2021. The NDA won 102 seats, Congress 19 and AIUDF 2. Many factors shaped this result, and how much the new boundaries contributed is still debated.</p>
+          <span class="src">Source: <a href="https://en.wikipedia.org/wiki/2026_Assam_Legislative_Assembly_election" target="_blank" rel="noopener">2026 Assam Legislative Assembly election</a></span>
+        </div>
+      </div>
+      <div class="card" style="display:grid;gap:10px">
+        <h3>What carries over to 2026</h3>
+        <p class="small">Assam was redrawn under Section 8A of the Representation of the People Act. The 2026 framework applies the same kind of exercise to every state at once, with more seats to draw.</p>
+        <ul class="plain">
+          <li>The Union Government sets up the Delimitation Commission. It is chaired by a current or retired Supreme Court judge and includes the Chief Election Commissioner or a nominee, plus the State Election Commissioner.</li>
+          <li>Each state's five MPs and five MLAs on the Commission are associate members <b>without a vote</b>.</li>
+          <li>Draft proposals are published for objections and public sittings, but nothing requires the Commission to publish fairness tests.</li>
+          <li>Article 329(a) largely shields delimitation orders from court challenge. The Supreme Court said in 2024 that a manifestly arbitrary order can still be reviewed, but that bar is high.</li>
+          <li>Each state's share of Lok Sabha seats is frozen until 2051. Karnataka goes from 28 to 42 seats.</li>
+        </ul>
+        <span class="src small">Bill details as reported by <a href="https://www.jurishour.in/columns/delimitation-bill-2026-bill-been-passed/" target="_blank" rel="noopener">Jurishour</a> and <a href="https://www.business-standard.com/amp/india-news/rajya-sabha-passes-the-delimitation-bill-with-177-votes-in-favour-126120300735_1.html" target="_blank" rel="noopener">Business Standard</a>. Check against the gazetted Act.</span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">Safeguards</span>
+    <h2>What would make this harder</h2>
+    <ol class="safe">
+      <li><b>Open data.</b> Publish every draft map as shapefiles, together with the assembly-segment results, so anyone can rerun the tests on this page.</li>
+      <li><b>Fairness tests in the report.</b> Require the efficiency gap, the mean–median gap and a comparison with neutral maps for every state, and explain any outlier in writing.</li>
+      <li><b>Fixed criteria before drawing.</b> Set the population tolerance, compactness limits and rules for keeping districts and taluks intact before any line is drawn.</li>
+      <li><b>Real votes for state members.</b> Give associate members a vote, or at least publish their dissent notes alongside the final order.</li>
+      <li><b>A window for court review.</b> Allow a short, time-bound challenge period before the order takes effect.</li>
+    </ol>
+  </section>
+
+  <section>
+    <span class="eyebrow">Method and data</span>
+    <h2>How these maps were made</h2>
+    <ul class="plain">
+      <li><b>Votes:</b> 2024 Lok Sabha results for all 224 assembly segments in Karnataka, winner and runner-up votes, taken from <a href="https://en.wikipedia.org/wiki/2024_Indian_general_election_in_Karnataka" target="_blank" rel="noopener">Wikipedia's table</a> of ECI data. Two mislabelled rows were corrected (Jamkhandi and Gulbarga Uttar). NDA means BJP plus JD(S), which contested as allies. Votes for other candidates, a few percent, are left out.</li>
+      <li><b>Check:</b> On the real 2024 boundaries, these numbers reproduce the actual result of NDA 19, INC 9.</li>
+      <li><b>Boundaries:</b> Assembly constituency shapes come from <a href="https://github.com/datameet/maps" target="_blank" rel="noopener">datameet/maps</a> (from ECI polling-station data, CC BY 2.5 India), simplified for display.</li>
+      <li><b>Seat size:</b> Two-party votes stand in for population. A real commission uses census counts. Each new seat must be within ±10% of the state average and contiguous.</li>
+      <li><b>Algorithm:</b> Maps are built with ReCom, which repeatedly merges two neighbouring seats and splits them again along a random spanning tree (DeFord, Duchin and Solomon, 2019). The neutral map only minimises jagged boundaries. The tilted maps use the same moves but keep changes that add seats for one side. Their boundaries are held close to the neutral map's compactness so they would not look obviously odd.</li>
+      <li><b>Limits:</b> The maps assume voters behave exactly as in 2024, ignore reserved-seat rules and treat every assembly constituency as indivisible. Real elections shift. A 3–4 point swing changes many of the narrow seats.</li>
+    </ul>
+  </section>
+</div>
+<div id="tip" hidden></div>
+
+<script>
+(async function () {
+  const D = await fetch('data.json').then(r => r.json());
+  const ACS = D.acs, N = ACS.length;
+  const idx = new Map(ACS.map((a, i) => [a.id, i]));
+  const ADJ = ACS.map(a => a.adj.map(id => idx.get(id)).filter(x => x !== undefined));
+  const TOT = ACS.reduce((s, a) => s + a.nda + a.inc, 0);
+  const NDA_TOT = ACS.reduce((s, a) => s + a.nda, 0);
+  const NDA_SHARE = NDA_TOT / TOT;
+  const cleanD = s => (s || '').replace(/\s*\*\s*$/, '').trim();
+  const fmtIN = n => n.toLocaleString('en-IN');
+  const pct = (x, d = 1) => (100 * x).toFixed(d) + '%';
+
+  const PLAN_LABELS = {
+    current: '2024 boundaries · 28 seats',
+    neutral28: '28 seats · neutral map',
+    nda28: '28 seats · drawn to favour NDA',
+    inc28: '28 seats · drawn to favour INC',
+    neutral: '42 seats · neutral map',
+    nda: '42 seats · drawn to favour NDA',
+    inc: '42 seats · drawn to favour INC',
+    custom: '42 seats · your edits'
+  };
+  const plans = { ...D.plans };
+  plans.custom = null;
+
+  // Bengaluru inset bounds
+  const BLR = new Set(['Bangalore North', 'Bangalore Central', 'Bangalore South']);
+  const blrAcs = ACS.filter(a => BLR.has(a.ls));
+  const bx0 = Math.min(...blrAcs.map(a => a.cx)) - 8, bx1 = Math.max(...blrAcs.map(a => a.cx)) + 8;
+  const by0 = Math.min(...blrAcs.map(a => a.cy)) - 8, by1 = Math.max(...blrAcs.map(a => a.cy)) + 8;
+  const inBlr = (x, y) => x > bx0 && x < bx1 && y > by0 && y < by1;
+
+  function analyse(plan) {
+    const K = Math.max(...plan) + 1;
+    const seats = Array.from({ length: K }, (_, k) => ({ k, acs: [], nda: 0, inc: 0, x: 0, y: 0, dist: {} }));
+    plan.forEach((k, i) => {
+      const s = seats[k], a = ACS[i];
+      s.acs.push(i); s.nda += a.nda; s.inc += a.inc; s.x += a.cx; s.y += a.cy;
+      const d = cleanD(a.district); s.dist[d] = (s.dist[d] || 0) + a.nda + a.inc;
+    });
+    const live = seats.filter(s => s.acs.length);
+    const ideal = TOT / live.length;
+    let wN = 0, wI = 0, spread = 0, maxDev = 0;
+    live.forEach(s => {
+      s.x /= s.acs.length; s.y /= s.acs.length;
+      s.tot = s.nda + s.inc; s.share = s.nda / s.tot;
+      s.win = s.nda > s.inc ? 'nda' : 'inc';
+      s.margin = Math.abs(s.nda - s.inc) / s.tot;
+      s.winShare = Math.max(s.share, 1 - s.share);
+      s.packed = s.winShare >= 0.60; s.narrow = s.margin < 0.05;
+      s.dev = (s.tot - ideal) / ideal; maxDev = Math.max(maxDev, Math.abs(s.dev));
+      s.name = Object.entries(s.dist).sort((a, b) => b[1] - a[1])[0][0];
+      const half = s.tot / 2;
+      if (s.win === 'nda') { wN += s.nda - half; wI += s.inc; } else { wI += s.inc - half; wN += s.nda; }
+      spread += s.acs.reduce((m, i) => m + Math.hypot(ACS[i].cx - s.x, ACS[i].cy - s.y), 0) / s.acs.length;
+    });
+    // number seats north to south, west to east
+    [...live].sort((a, b) => (Math.round(a.y / 70) - Math.round(b.y / 70)) || (a.x - b.x)).forEach((s, n) => s.no = n + 1);
+    // seat adjacency + greedy colouring for distinguishable tones
+    const nb = seats.map(() => new Set());
+    plan.forEach((k, i) => ADJ[i].forEach(j => { if (plan[j] !== k) nb[k].add(plan[j]); }));
+    const tone = new Array(K).fill(-1);
+    [...live].sort((a, b) => nb[b.k].size - nb[a.k].size).forEach(s => {
+      const used = new Set([...nb[s.k]].filter(t => seats[t].win === s.win).map(t => tone[t]));
+      let t = 0; while (used.has(t) && t < 3) t++; tone[s.k] = t;
+    });
+    live.forEach(s => s.tone = tone[s.k]);
+    const shares = live.map(s => s.share).sort((a, b) => a - b);
+    const med = shares.length % 2 ? shares[(shares.length - 1) / 2] : (shares[shares.length / 2 - 1] + shares[shares.length / 2]) / 2;
+    const mean = shares.reduce((a, b) => a + b, 0) / shares.length;
+    const nN = live.filter(s => s.win === 'nda').length;
+    return {
+      K: live.length, seats, live, nN, nI: live.length - nN, ideal, maxDev,
+      eg: (wN - wI) / TOT,               // >0: NDA wastes more => tilts to INC
+      mm: med - mean,                    // >0: tilts to NDA
+      packedN: live.filter(s => s.packed && s.win === 'nda').length,
+      packedI: live.filter(s => s.packed && s.win === 'inc').length,
+      narrow: live.filter(s => s.narrow).length,
+      spreadKm: spread / live.length * D.kmpx
+    };
+  }
+
+  // ---------- map view ----------
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  let uid = 0;
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function buildSvg(vb, cls) {
+    const id = 'h' + (uid++);
+    const svg = el('svg', { viewBox: vb, class: cls, role: 'img' });
+    const defs = el('defs', {}, svg);
+    const pat = el('pattern', { id, width: 3, height: 3, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
+    el('rect', { width: 1.1, height: 3, style: 'fill:var(--hatch)' }, pat);
+    const gA = el('g', {}, svg), gH = el('g', {}, svg), gL = el('g', {}, svg);
+    const paths = ACS.map((a, i) => { const p = el('path', { d: a.d, class: 'ac' }, gA); p.dataset.i = i; return p; });
+    const hats = ACS.map(a => el('path', { d: a.d, class: 'hat', style: `fill:url(#${id})`, visibility: 'hidden' }, gH));
+    return { svg, paths, hats, gL };
+  }
+
+  const tip = document.getElementById('tip');
+  function showTip(ev, html) {
+    tip.innerHTML = html; tip.hidden = false;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = ev.clientX + 14, y = ev.clientY + 14;
+    if (x + w > innerWidth - 8) x = ev.clientX - w - 14;
+    if (y + h > innerHeight - 8) y = ev.clientY - h - 14;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  }
+  const hideTip = () => { tip.hidden = true; };
+
+  function makePanel(root, side, initial) {
+    root.innerHTML = `
+      <div class="panel-head">
+        <span class="tag">${side === 'A' ? 'Before' : 'After'}</span>
+        <select id="sel${side}" aria-label="Map shown in the ${side === 'A' ? 'before' : 'after'} panel">
+          ${Object.entries(PLAN_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}
+        </select>
+      </div>
+      <div class="score" id="score${side}"></div>
+      <div class="seatstrip" id="strip${side}" aria-hidden="true"></div>
+      <div class="mapbox" id="map${side}"></div>
+      <div class="legend"><span><i style="background:var(--nda-3)"></i>NDA (BJP + JD(S))</span><span><i style="background:var(--inc-3)"></i>INC</span><span><i class="h"></i>Packed seat</span><span>Shades separate neighbouring seats</span></div>
+      ${side === 'B' ? `<div class="editbar" id="editbar">
+        <div class="row"><button id="editBtn" class="primary">Redraw this map yourself</button><button id="resetBtn" hidden>Start again from neutral</button></div>
+        <span class="editmsg" id="editMsg">Copies the map shown here so you can move constituencies between seats.</span></div>` : ''}
+      <div class="metrics" id="met${side}"></div>`;
+    const sel = root.querySelector('select'); sel.value = initial;
+    const mapbox = root.querySelector('.mapbox');
+    const main = buildSvg(`0 0 ${D.W} ${D.H}`, 'main');
+    mapbox.appendChild(main.svg);
+    const insetBox = document.createElement('div'); insetBox.className = 'inset';
+    insetBox.innerHTML = '<span class="cap">Bengaluru</span>';
+    const ins = buildSvg(`${bx0} ${by0 - 6} ${bx1 - bx0} ${by1 - by0 + 6}`, '');
+    insetBox.appendChild(ins.svg); mapbox.appendChild(insetBox);
+    // marker on main map for inset area
+    el('rect', { x: bx0, y: by0, width: bx1 - bx0, height: by1 - by0, style: 'fill:none;stroke:var(--ink);stroke-width:.8;stroke-dasharray:2 2' }, main.svg);
+    const P = { side, sel, views: [main, ins], an: null, key: initial, hlSeat: null, selSeat: null };
+    sel.addEventListener('change', () => { setPlan(P, sel.value); });
+    [main, ins].forEach(v => {
+      v.svg.addEventListener('pointermove', ev => {
+        const t = ev.target; if (!t.classList || !t.classList.contains('ac')) { hideTip(); hover(P, null); return; }
+        const i = +t.dataset.i, a = ACS[i], s = P.an.seats[planOf(P)[i]];
+        hover(P, s.k);
+        showTip(ev, `<b>${a.name}</b> <span class="mono">AC ${a.id}</span><br>${cleanD(a.district)} district · was in ${a.ls}<br>
+          <span class="mono">NDA ${fmtIN(a.nda)} · INC ${fmtIN(a.inc)}</span><hr style="border:0;border-top:1px solid currentColor;opacity:.3;margin:6px 0">
+          Seat ${s.no} (${s.name}): <b>${s.win.toUpperCase()}</b> by ${pct(s.margin)}<br><span class="mono">NDA ${pct(s.share)} · ${s.acs.length} ACs · size ${s.dev >= 0 ? '+' : ''}${pct(s.dev)}</span>`);
+      });
+      v.svg.addEventListener('pointerleave', () => { hideTip(); hover(P, null); });
+      v.svg.addEventListener('click', ev => {
+        const t = ev.target; if (!t.classList || !t.classList.contains('ac')) return;
+        if (P.side === 'B' && editing) editClick(+t.dataset.i);
+      });
+    });
+    return P;
+  }
+  const planOf = P => plans[P.key];
+
+  function hover(P, k) {
+    if (P.hlSeat === k) return; P.hlSeat = k;
+    P.views.forEach(v => {
+      v.svg.classList.toggle('dim', k !== null);
+      v.paths.forEach((p, i) => p.classList.toggle('hl', k !== null && planOf(P)[i] === k));
+    });
+  }
+
+  function render(P) {
+    const plan = planOf(P); const an = analyse(plan); P.an = an;
+    P.views.forEach((v, vi) => {
+      v.paths.forEach((p, i) => {
+        const s = an.seats[plan[i]];
+        p.style.fill = `var(--${s.win}-${s.tone + 1})`;
+        p.classList.toggle('sel', P.selSeat !== null && plan[i] === P.selSeat);
+      });
+      v.hats.forEach((h, i) => h.setAttribute('visibility', an.seats[plan[i]].packed ? 'visible' : 'hidden'));
+      v.gL.innerHTML = '';
+      an.live.forEach(s => {
+        const inside = inBlr(s.x, s.y);
+        if ((vi === 0 && !inside) || (vi === 1 && inside)) {
+          const t = el('text', { x: s.x, y: s.y, class: 'seatlabel' }, v.gL); t.textContent = s.no;
+        }
+      });
+    });
+    const root = P.sel.closest('.panel');
+    root.querySelector(`#score${P.side}`).innerHTML = `
+      <div><span class="n nda">${an.nN}</span><span class="lbl">NDA seats · ${pct(an.nN / an.K, 0)}</span></div>
+      <div><span class="n inc">${an.nI}</span><span class="lbl">INC seats · ${pct(an.nI / an.K, 0)}</span></div>
+      <div><span class="n" style="color:var(--muted)">${pct(NDA_SHARE, 1)}</span><span class="lbl">NDA two-party vote (unchanged)</span></div>`;
+    root.querySelector(`#strip${P.side}`).innerHTML = [...an.live].sort((a, b) => b.share - a.share)
+      .map(s => `<i style="background:var(--${s.win}-3)"></i>`).join('');
+    const egSeats = Math.abs(an.eg) * an.K;
+    const egFav = an.eg > 0 ? 'INC' : 'NDA';
+    const mmFav = an.mm > 0 ? 'NDA' : 'INC';
+    const tolBad = an.maxDev > D.tol + 1e-9;
+    root.querySelector(`#met${P.side}`).innerHTML = [
+      ['Efficiency gap', `${pct(Math.abs(an.eg))} → ${egFav}`, Math.abs(an.eg) > 0.07, `About ${egSeats.toFixed(1)} seats' worth of advantage. Above 7% is a common warning line.`],
+      ['Mean–median gap', `${(Math.abs(an.mm) * 100).toFixed(1)} pts → ${mmFav}`, Math.abs(an.mm) > 0.03, 'How far the typical seat sits from the statewide average.'],
+      ['Packed seats', `${an.packedN} NDA · ${an.packedI} INC`, false, 'The winner took 60% or more of the two-party vote.'],
+      ['Seats won by <5 pts', `${an.narrow}`, false, 'Seats that a small swing would flip.'],
+      ['Largest size gap', `${pct(an.maxDev, 0)}`, tolBad, `Largest difference from the average seat size, measured in votes cast. The rule for the new maps is ±${pct(D.tol, 0)}.`],
+      ['Average seat spread', `${an.spreadKm.toFixed(0)} km`, false, 'Average distance from a constituency to its seat centre. Lower means more compact.']
+    ].map(([k, v, bad, t]) => `<div class="metric" title="${t}"><span class="k">${k}</span><span class="v${bad ? ' bad' : ''}">${v}</span></div>`).join('');
+  }
+
+  function setPlan(P, key) {
+    if (key === 'custom' && !plans.custom) plans.custom = plans.neutral.slice();
+    P.key = key; P.sel.value = key; P.selSeat = null;
+    if (P.side === 'B' && key !== 'custom' && editing) stopEdit();
+    render(P); updateAll();
+  }
+
+  // ---------- editor ----------
+  let editing = false;
+  function startEdit() {
+    plans.custom = plans[B.key].slice();
+    editing = true; B.selSeat = null;
+    setPlan(B, 'custom'); editing = true;
+    document.getElementById('editBtn').textContent = 'Stop editing';
+    document.getElementById('resetBtn').hidden = false;
+    msg('Click a constituency to pick its seat, then click a neighbouring constituency to move it into that seat.');
+  }
+  function stopEdit() {
+    editing = false; B.selSeat = null;
+    document.getElementById('editBtn').textContent = 'Redraw this map yourself';
+    document.getElementById('resetBtn').hidden = true;
+    msg('Your edited map stays under “42 seats · your edits”.');
+  }
+  function msg(t, bad) { const m = document.getElementById('editMsg'); m.textContent = t; m.classList.toggle('bad', !!bad); }
+  function contiguousWithout(plan, k, skip) {
+    const mem = []; plan.forEach((kk, i) => { if (kk === k && i !== skip) mem.push(i); });
+    if (!mem.length) return false;
+    const set = new Set(mem), seen = new Set([mem[0]]), st = [mem[0]];
+    while (st.length) { const v = st.pop(); ADJ[v].forEach(w => { if (set.has(w) && !seen.has(w)) { seen.add(w); st.push(w); } }); }
+    return seen.size === mem.length;
+  }
+  function editClick(i) {
+    const plan = plans.custom, k = plan[i];
+    if (B.selSeat === null || B.selSeat === k) {
+      B.selSeat = B.selSeat === k ? null : k; render(B); updateAll();
+      if (B.selSeat !== null) { const s = B.an.seats[k]; msg(`Seat ${s.no} (${s.name}) selected. Now click a constituency next to it.`); }
+      else msg('Click a constituency to pick its seat.');
+      return;
+    }
+    const target = B.selSeat;
+    if (!ADJ[i].some(j => plan[j] === target)) { msg(`${ACS[i].name} doesn't touch the selected seat. Seats must stay in one piece.`, true); return; }
+    if (!contiguousWithout(plan, k, i)) { msg(`Moving ${ACS[i].name} would split its current seat in two, or leave it empty.`, true); return; }
+    plan[i] = target; render(B); updateAll();
+    const sT = B.an.seats[target], sF = B.an.seats[k];
+    const over = [sT, sF].filter(s => Math.abs(s.dev) > D.tol);
+    msg(`Moved ${ACS[i].name}. Seat ${sT.no} is now ${sT.win.toUpperCase()} by ${pct(sT.margin)}; seat ${sF.no} is ${sF.win.toUpperCase()} by ${pct(sF.margin)}.` +
+        (over.length ? ` Seat ${over.map(s => s.no).join(' and ')} is now outside the ±10% size rule.` : ''), over.length > 0);
+  }
+
+  // ---------- shared views ----------
+  function updateVerdict() {
+    const a = A.an, b = B.an;
+    document.getElementById('verdict').innerHTML = `
+      <span class="big"><span style="color:var(--nda)">NDA ${a.nN}</span>/${a.K}</span>
+      <span class="arrow">→</span>
+      <span class="big"><span style="color:var(--nda)">NDA ${b.nN}</span>/${b.K}</span>
+      <span class="small">${PLAN_LABELS[A.key]} → ${PLAN_LABELS[B.key]}</span>
+      <span class="same">Same ${fmtIN(TOT)} two-party votes in both maps: NDA ${pct(NDA_SHARE)}, INC ${pct(1 - NDA_SHARE)}. Only the boundaries differ. INC goes from ${a.nI} to ${b.nI} seats.</span>`;
+  }
+
+  function updateSeatList() {
+    const an = B.an;
+    document.getElementById('seatTitle').textContent = `Seats in “${PLAN_LABELS[B.key]}”`;
+    const rows = [...an.live].sort((x, y) => y.share - x.share).map(s => `
+      <div class="seatrow" tabindex="0" data-k="${s.k}">
+        <span class="num">#${s.no}</span>
+        <span class="nm" title="${s.acs.map(i => ACS[i].name).join(', ')}">${s.name}</span>
+        <span class="bar" aria-label="NDA ${pct(s.share)}"><b style="width:${(s.share * 100).toFixed(1)}%"></b></span>
+        ${s.packed ? '<span class="pill packed">PACKED</span>' : s.narrow ? '<span class="pill narrow">NARROW</span>' : `<span class="num small">${pct(s.share, 0)}</span>`}
+      </div>`).join('');
+    const box = document.getElementById('seatlist'); box.innerHTML = rows;
+    box.querySelectorAll('.seatrow').forEach(r => {
+      const k = +r.dataset.k;
+      r.addEventListener('mouseenter', () => hover(B, k)); r.addEventListener('focus', () => hover(B, k));
+      r.addEventListener('mouseleave', () => hover(B, null)); r.addEventListener('blur', () => hover(B, null));
+    });
+  }
+
+  function updateExamples() {
+    const an = analyse(plans.nda), ai = analyse(plans.inc), ne = analyse(plans.neutral);
+    const packedN = ai.live.filter(s => s.win === 'nda' && s.packed).sort((a, b) => b.winShare - a.winShare);
+    const wasted = packedN.reduce((m, s) => m + s.nda - s.tot / 2, 0);
+    document.getElementById('exPack').innerHTML = packedN.length ?
+      `<b>In this demo:</b> the INC-favouring map puts NDA voters into ${packedN.length} seats that NDA wins with 60–${Math.round(100 * packedN[0].winShare)}% of the vote. That wastes about ${(wasted / 1e5).toFixed(1)} lakh NDA votes beyond what those seats needed. INC rises from ${ne.nI} seats on the neutral map to ${ai.nI}.` : '';
+    const cracked = an.live.filter(s => s.win === 'nda' && s.share >= 0.52 && s.share < 0.575);
+    document.getElementById('exCrack').innerHTML =
+      `<b>In this demo:</b> the NDA-favouring map leaves INC with 43–48% in ${cracked.length} seats, close everywhere and winning nowhere. NDA goes from ${ne.nN} seats on the neutral map to ${an.nN}, and INC's ${an.nI} remaining seats are won with an average of ${pct(an.live.filter(s => s.win === 'inc').reduce((m, s) => m + s.winShare, 0) / an.nI, 0)}.`;
+  }
+
+  const KEYS = { 28: { neutral: 'neutral28', nda: 'nda28', inc: 'inc28' }, 42: { neutral: 'neutral', nda: 'nda', inc: 'inc' } };
+  function drawHist(fmt) {
+    const ens = D.ensemble[fmt]; if (!ens || !ens.length) return;
+    const KK = KEYS[fmt];
+    document.querySelectorAll('#histFmt button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === String(fmt)));
+    const counts = {}; ens.forEach(v => counts[v] = (counts[v] || 0) + 1);
+    const marks = { neutral: analyse(plans[KK.neutral]).nN, nda: analyse(plans[KK.nda]).nN, inc: analyse(plans[KK.inc]).nN };
+    if (fmt === 28) marks.actual = analyse(plans.current).nN;
+    const lo = Math.min(...ens, ...Object.values(marks)) - 1, hi = Math.max(...ens, ...Object.values(marks)) + 1;
+    const W = 560, H = 250, L = 34, R = 12, T = 44, B2 = 36;
+    const xs = v => L + (v - lo + .5) / (hi - lo + 1) * (W - L - R);
+    const bw = (W - L - R) / (hi - lo + 1) * .8;
+    const maxC = Math.max(...Object.values(counts));
+    const ys = c => T + (1 - c / maxC) * (H - T - B2);
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Distribution of NDA seats across neutral maps">`;
+    for (let g = 0; g <= 4; g++) { const c = maxC * g / 4, y = ys(c); s += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" style="stroke:var(--rule)"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${Math.round(100 * c / ens.length)}%</text>`; }
+    for (let v = lo; v <= hi; v++) {
+      const c = counts[v] || 0;
+      if (c) s += `<rect x="${xs(v) - bw / 2}" y="${ys(c)}" width="${bw}" height="${H - B2 - ys(c)}" rx="1.5" style="fill:var(--muted);opacity:.55"/>`;
+      s += `<text x="${xs(v)}" y="${H - B2 + 16}" text-anchor="middle">${v}</text>`;
+    }
+    s += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">NDA seats out of ${fmt} (same 2024 votes)</text>`;
+    const mk = [['inc', 'Drawn for INC', 'var(--inc)'], ['neutral', 'Neutral', 'var(--ink)'], ['nda', 'Drawn for NDA', 'var(--nda)']];
+    if (fmt === 28) mk.splice(1, 0, ['actual', 'Real 2024 map', 'var(--accent)']);
+    const placed = [];
+    mk.forEach(([k, lab, col]) => {
+      const x = xs(marks[k]); let row = 0; while (placed.some(p => p.row === row && Math.abs(p.x - x) < 90)) row++; placed.push({ x, row });
+      const ty = 14 + row * 14;
+      s += `<g class="mk"><line x1="${x}" x2="${x}" y1="${ty + 4}" y2="${H - B2}" style="stroke:${col};stroke-width:2"/><text x="${x}" y="${ty}" text-anchor="middle" style="fill:${col}">${lab}: ${marks[k]}</text></g>`;
+    });
+    s += '</svg>';
+    document.getElementById('hist').innerHTML = s;
+    document.getElementById('ensN').textContent = ens.length;
+    const geN = ens.filter(v => v >= marks.nda).length, leI = ens.filter(v => v <= marks.inc).length;
+    const sorted = [...ens].sort((a, b) => a - b);
+    document.getElementById('ensNote').textContent =
+      `Neutral maps give NDA between ${sorted[Math.floor(.05 * ens.length)]} and ${sorted[Math.floor(.95 * ens.length)]} seats in 90% of cases. ` +
+      `${geN} of ${ens.length} neutral maps match the NDA-drawn map's ${marks.nda} seats, and ${leI} match the INC-drawn map's ${marks.inc}.` +
+      (fmt === 28 ? ` The real 2024 map gave NDA ${marks.actual}, which falls inside the neutral range.` : '');
+  }
+
+  // ---------- written analysis for both sides ----------
+  function listNames(arr) { return arr.length <= 1 ? arr.join('') : arr.slice(0, -1).join(', ') + ' and ' + arr[arr.length - 1]; }
+  function writeup(fmt) {
+    document.getElementById('wFmt').textContent = fmt;
+    const ne = analyse(plans[KEYS[fmt].neutral]);
+    const nePlan = plans[KEYS[fmt].neutral];
+    ['nda', 'inc'].forEach(fav => {
+      const opp = fav === 'nda' ? 'inc' : 'nda', F = party(fav), O = party(opp);
+      const tPlan = plans[KEYS[fmt][fav]], ti = analyse(tPlan);
+      const sN = stats(ne, fav), sT = stats(ti, fav);
+      const favShare = fav === 'nda' ? NDA_SHARE : 1 - NDA_SHARE;
+
+      // regions gained
+      const reg = {};
+      [['n', ne], ['t', ti]].forEach(([tag, an]) => an.live.forEach(s => {
+        const d = divOf(s); reg[d] = reg[d] || { n: 0, t: 0 }; if (s.win === fav) reg[d][tag]++;
+      }));
+      const gains = Object.entries(reg).map(([d, r]) => [d, r.t - r.n]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+      const gainTxt = gains.length ? listNames(gains.map(([d, g]) => `the ${d} (+${g})`)) : 'several regions';
+
+      // newly cracked opp-leading ACs
+      const inFavSeat = (an, plan, i) => an.seats[plan[i]].win === fav;
+      const newly = ACS.map((a, i) => i).filter(i => acLead(i).p === opp && inFavSeat(ti, tPlan, i) && !inFavSeat(ne, nePlan, i))
+        .sort((a, b) => acLead(b).by - acLead(a).by);
+      const crackEx = newly.slice(0, 4).map(i => `${ACS[i].name} (${O} +${(acLead(i).by / 1000).toFixed(0)}k)`);
+
+      // packed opp seats
+      const oppSeats = ti.live.filter(s => s.win === opp).sort((a, b) => b.winShare - a.winShare);
+      const oppSeatTxt = oppSeats.slice(0, 4).map(s => `seat ${s.no} (${s.name}, ${pct(s.winShare, 0)})`);
+      const packedSeats = oppSeats.filter(s => s.winShare >= 0.6);
+      const oppCore = oppSeats.length ? [...oppSeats[0].acs].sort((a, b) => (ACS[b][opp] - ACS[b][fav]) - (ACS[a][opp] - ACS[a][fav])).slice(0, 3).map(i => ACS[i].name) : [];
+
+      // swing break-even
+      const seatsAt = (an, sw) => an.live.filter(s => ((fav === 'nda' ? s.share : 1 - s.share) + sw / 100) > 0.5).length;
+      let be = null; for (let sw = 0; sw >= -15; sw -= 0.5) { if (seatsAt(ti, sw) <= seatsAt(ne, sw)) { be = Math.abs(sw); break; } }
+
+      const start = fav === 'nda'
+        ? `NDA has ${pct(favShare)} of the two-party vote, spread fairly evenly across the state. That already helps it. A neutral ${fmt}-seat map gives it ${sN.favSeats} of ${fmt} seats (${pct(sN.favSeats / fmt, 0)}), more than its vote share alone would suggest.`
+        : `INC has ${pct(favShare)} of the two-party vote, but much of it is concentrated in the Kalaburagi division and a few central Bengaluru constituencies. A neutral ${fmt}-seat map gives it only ${sN.favSeats} of ${fmt} seats (${pct(sN.favSeats / fmt, 0)}), because many of its votes pile up in seats it already wins.`;
+
+      const html = `
+        <h3>Tilting toward ${F}</h3>
+        <div class="resline">${F}: ${sN.favSeats} → <b>${sT.favSeats}</b> of ${fmt} seats · ${O}: ${sN.oppSeats} → <b>${sT.oppSeats}</b></div>
+        <h4>Starting point</h4>
+        <p>${start}</p>
+        <h4>1. Choose where to fight</h4>
+        <p>Most of the gains come from ${gainTxt}. In these areas the two parties are close, so a small change in which constituencies are grouped together decides the seat. Regions where one side is dominant are mostly left alone, because no boundary there would change the result.</p>
+        <h4>2. Crack ${O}'s pockets</h4>
+        <p>${O} led in ${sT.oppLeadACs} of the 224 assembly constituencies in 2024. On the neutral map, ${sN.submerged} of them already sit inside ${F}-won seats. The tilted map raises that to ${sT.submerged}.
+        ${crackEx.length ? `Newly cracked constituencies include ${listNames(crackEx)}. Each still votes ${O}, but each is now attached to a larger ${F}-leaning area, so the seat goes to ${F}.` : ''}
+        In all, ${lakh(sT.submergedVotes)} ${O} votes end up in seats ${O} cannot win.</p>
+        <h4>3. Pack what cannot be cracked</h4>
+        <p>${O}'s strongest areas are too large to split without breaking the size rule.
+        ${packedSeats.length
+          ? `They are concentrated into ${packedSeats.length} seat${packedSeats.length === 1 ? '' : 's'} that ${O} wins with 60% or more${packedSeats.length > 4 ? ', including' : ':'} ${listNames(packedSeats.slice(0, 4).map(s => `seat ${s.no} (${s.name}, ${pct(s.winShare, 0)})`))}.`
+          : `They are grouped into the ${sT.oppSeats} seat${sT.oppSeats === 1 ? '' : 's'} ${O} still wins${oppSeatTxt.length ? `, such as ${listNames(oppSeatTxt)}` : ''}.`}
+        ${oppCore.length ? `The strongest of these is built around ${listNames(oppCore)}.` : ''}
+        ${O} wins its seats with an average of ${pct(sT.oppAvg)}, compared with ${pct(sN.oppAvg)} on the neutral map. Every extra point there is a vote ${O} cannot use elsewhere.</p>
+        <h4>4. Spend ${F}'s votes carefully</h4>
+        <p>${F}'s seats are drawn to win at about ${pct(sT.favAvg, 0)} on average, and ${sT.cracked} of its ${sT.favSeats} wins come in below 58%. That uses its votes efficiently. ${F} wastes ${lakh(sT.wasted[fav])} votes, compared with ${lakh(sN.wasted[fav])} on the neutral map, while ${O}'s wasted votes rise from ${lakh(sN.wasted[opp])} to ${lakh(sT.wasted[opp])}.</p>
+        <h4>5. Stay inside the rules</h4>
+        <p>Every seat is contiguous and within ±10% of the average size, and the boundaries stay close to the neutral map's compactness. The map would pass the formal checks.</p>
+        <h4>The result and the risk</h4>
+        <p>${F} gains ${sT.favSeats - sN.favSeats} seats with no change in votes. The efficiency gap moves from ${pct(Math.abs(ne.eg))} toward ${ne.eg > 0 ? 'INC' : 'NDA'} to ${pct(Math.abs(ti.eg))} toward ${ti.eg > 0 ? 'INC' : 'NDA'}.
+        ${be !== null ? `The edge holds until about a ${be}-point swing against ${F}. Beyond that, the many narrow seats start to fall together.` : ''}</p>
+        <h4>What would give it away</h4>
+        <ul>
+          ${crackEx.length ? `<li>${O}-leaning areas such as ${listNames(newly.slice(0, 2).map(i => ACS[i].name))} joined to ${F}-leaning areas they have little in common with.</li>` : ''}
+          <li>A long run of ${F} seats won with 52–57% of the vote.</li>
+          <li>${O} seats won by unusually large margins.</li>
+          ${Math.abs(ti.eg) >= 0.07
+            ? `<li>An efficiency gap of ${pct(Math.abs(ti.eg))}, well above the 7% warning line, and a seat count outside the range of every neutral map in the outlier test.</li>`
+            : `<li>The efficiency gap alone would not catch it: ${pct(Math.abs(ti.eg))} looks fair, because the tilt mainly cancels Karnataka's natural lean. Only the outlier test shows it. No neutral map gives ${F} ${sT.favSeats} seats.</li>`}
+        </ul>`;
+      document.getElementById(fav === 'nda' ? 'wNDA' : 'wINC').innerHTML = html;
+    });
+  }
+
+  // ---------- anatomy of a tilt ----------
+  const DIVISION = {};
+  [['Belagavi division', 'Belgaum Bagalkot Bijapur Dharwad Gadag Haveri Uttara_Kannada'],
+   ['Kalaburagi division', 'Bidar Gulbarga Yadgir Raichur Koppal Bellary Vijayanagara'],
+   ['Bengaluru division', 'Bangalore Bangalore_Rural Ramanagara Chikkaballapur Kolar Tumkur Chitradurga Davangere Shimoga'],
+   ['Mysuru division', 'Mysore Chamrajnagar Mandya Hassan Kodagu Chikmagalur Dakshina_Kannada Udupi']]
+    .forEach(([div, ds]) => ds.split(' ').forEach(d => DIVISION[d.replace('_', ' ')] = div));
+  const divOf = s => {
+    const v = {}; s.acs.forEach(i => { const d = DIVISION[cleanD(ACS[i].district)] || 'Other'; v[d] = (v[d] || 0) + ACS[i].nda + ACS[i].inc; });
+    return Object.entries(v).sort((a, b) => b[1] - a[1])[0][0];
+  };
+  const lakh = v => (v / 1e5).toFixed(1) + ' L';
+  const party = p => p === 'nda' ? 'NDA' : 'INC';
+  const acLead = i => { const a = ACS[i], d = a.nda - a.inc; return { p: d > 0 ? 'nda' : 'inc', by: Math.abs(d) }; };
+
+  function stats(an, fav) {
+    const opp = fav === 'nda' ? 'inc' : 'nda';
+    let wasted = { nda: 0, inc: 0 }, submerged = 0, submergedVotes = 0, oppLeadACs = 0;
+    an.live.forEach(s => {
+      const half = s.tot / 2;
+      ['nda', 'inc'].forEach(p => { wasted[p] += s.win === p ? s[p] - half : s[p]; });
+      s.acs.forEach(i => {
+        if (acLead(i).p === opp) { oppLeadACs++; if (s.win === fav) { submerged++; submergedVotes += ACS[i][opp]; } }
+      });
+    });
+    const oppWins = an.live.filter(s => s.win === opp);
+    const favWins = an.live.filter(s => s.win === fav);
+    return {
+      wasted, submerged, submergedVotes, oppLeadACs,
+      oppAvg: oppWins.length ? oppWins.reduce((m, s) => m + s.winShare, 0) / oppWins.length : 0,
+      favAvg: favWins.length ? favWins.reduce((m, s) => m + s.winShare, 0) / favWins.length : 0,
+      cracked: favWins.filter(s => s.winShare < 0.58).length,
+      favSeats: favWins.length, oppSeats: oppWins.length
+    };
+  }
+
+  function anatomy() {
+    const fmt = +document.getElementById('anFmt').value, fav = document.getElementById('anDir').value;
+    const opp = fav === 'nda' ? 'inc' : 'nda';
+    const ne = analyse(plans[KEYS[fmt].neutral]), ti = analyse(plans[KEYS[fmt][fav]]);
+    const sN = stats(ne, fav), sT = stats(ti, fav);
+    const F = party(fav), O = party(opp);
+    const gain = sT.favSeats - sN.favSeats;
+
+    // regions
+    const regions = {};
+    [['n', ne], ['t', ti]].forEach(([tag, an]) => an.live.forEach(s => {
+      const d = divOf(s); regions[d] = regions[d] || { n: { nda: 0, inc: 0 }, t: { nda: 0, inc: 0 } };
+      regions[d][tag][s.win]++;
+    }));
+    const regRows = Object.entries(regions).sort().map(([d, r]) => {
+      const delta = r.t[fav] - r.n[fav];
+      return `<tr><td>${d}</td><td class="num">${r.n.nda}–${r.n.inc}</td><td class="num">${r.t.nda}–${r.t.inc}</td><td class="num" style="color:var(--${delta > 0 ? fav : delta < 0 ? opp : 'muted'})">${delta > 0 ? '+' : ''}${delta} ${F}</td></tr>`;
+    }).join('');
+
+    // swing sensitivity
+    const swings = [-6, -4, -2, 0, 2, 4, 6];
+    const seatsAt = (an, sw) => an.live.filter(s => (fav === 'nda' ? s.share + sw / 100 : (1 - s.share) + sw / 100) > 0.5).length;
+    const swingRows = swings.map(sw => `<td class="num">${seatsAt(ne, sw)}</td>`).join('');
+    const swingRowsT = swings.map(sw => `<td class="num"><b>${seatsAt(ti, sw)}</b></td>`).join('');
+    let breakEven = null;
+    for (let sw = 0; sw >= -15; sw -= 0.5) { if (seatsAt(ti, sw) <= seatsAt(ne, sw)) { breakEven = sw; break; } }
+
+    // worked examples: fav-won seats absorbing the most opp-leading ACs
+    const ex = ti.live.filter(s => s.win === fav).map(s => ({ s, absorbed: s.acs.filter(i => acLead(i).p === opp) }))
+      .filter(x => x.absorbed.length).sort((a, b) => b.absorbed.reduce((m, i) => m + acLead(i).by, 0) - a.absorbed.reduce((m, i) => m + acLead(i).by, 0)).slice(0, 3);
+    const packedEx = ti.live.filter(s => s.win === opp).sort((a, b) => b.winShare - a.winShare)[0];
+    const acList = s => [...s.acs].sort((a, b) => acLead(b).by - acLead(a).by).map(i => {
+      const l = acLead(i); return `<span class="acchip ${l.p}">${ACS[i].name} <span class="num">${party(l.p)} +${(l.by / 1000).toFixed(0)}k</span></span>`;
+    }).join('');
+    const exHtml = ex.map(({ s, absorbed }) => `
+      <div class="exseat">
+        <div class="exhead"><b>Seat ${s.no} · ${s.name}</b><span class="num">${F} wins by ${pct(s.margin)}</span></div>
+        <p class="small">${absorbed.length} of its ${s.acs.length} constituencies voted ${O} in 2024, a combined ${O} lead of ${(absorbed.reduce((m, i) => m + acLead(i).by, 0) / 1000).toFixed(0)}k votes. They are joined with enough ${F}-leaning constituencies that ${O} loses the seat. This is cracking.</p>
+        <div class="chips">${acList(s)}</div>
+      </div>`).join('') + (packedEx ? `
+      <div class="exseat">
+        <div class="exhead"><b>Seat ${packedEx.no} · ${packedEx.name}</b><span class="num">${O} wins with ${pct(packedEx.winShare)}</span></div>
+        <p class="small">This is where ${O}'s strongest areas end up. ${O} wins the seat easily, but about ${lakh(packedEx[opp] - packedEx.tot / 2)} of its votes here are surplus to winning. This is packing.</p>
+        <div class="chips">${acList(packedEx)}</div>
+      </div>` : '');
+
+    document.getElementById('anatomy').innerHTML = `
+      <div class="anhead">
+        <div><span class="k">Neutral ${fmt}-seat map</span><span class="big"><span style="color:var(--nda)">${ne.nN}</span> – <span style="color:var(--inc)">${ne.nI}</span></span></div>
+        <span class="arrow">→</span>
+        <div><span class="k">Drawn to favour ${F}</span><span class="big"><span style="color:var(--nda)">${ti.nN}</span> – <span style="color:var(--inc)">${ti.nI}</span></span></div>
+        <p>${F} gains <b>${gain} seat${gain === 1 ? '' : 's'}</b> without a single vote changing. Both maps follow the same rules: ${fmt} seats, all contiguous, all within ±10% of average size. <button id="anShow">Show these two maps side by side</button></p>
+      </div>
+
+      <div class="steps">
+        <div class="step">
+          <span class="stepno">1</span>
+          <div><h3>Make ${O}'s votes count for less</h3>
+          <p>Every vote for a losing candidate, and every vote above 50% for a winning one, is wasted. The tilted map raises ${O}'s wasted votes and lowers ${F}'s.</p>
+          <table class="tbl"><thead><tr><th></th><th>Neutral</th><th>Tilted</th></tr></thead><tbody>
+            <tr><td>${O} votes wasted</td><td class="num">${lakh(sN.wasted[opp])}</td><td class="num"><b>${lakh(sT.wasted[opp])}</b></td></tr>
+            <tr><td>${F} votes wasted</td><td class="num">${lakh(sN.wasted[fav])}</td><td class="num"><b>${lakh(sT.wasted[fav])}</b></td></tr>
+            <tr><td>Efficiency gap</td><td class="num">${pct(Math.abs(ne.eg))} → ${ne.eg > 0 ? 'INC' : 'NDA'}</td><td class="num"><b>${pct(Math.abs(ti.eg))} → ${ti.eg > 0 ? 'INC' : 'NDA'}</b></td></tr>
+          </tbody></table>
+          ${Math.abs(ti.eg) < Math.abs(ne.eg) ? `<p class="small">Even the neutral map leans NDA. INC's 2024 vote is concentrated in the Kalaburagi division and parts of Bengaluru, so compact boundaries waste more INC votes. This map mostly cancels that natural lean rather than reversing it.</p>` : ''}</div>
+        </div>
+        <div class="step">
+          <span class="stepno">2</span>
+          <div><h3>Crack ${O}'s areas</h3>
+          <p>In 2024, ${O} led in ${sT.oppLeadACs} of the 224 assembly constituencies. The tilted map attaches many of them to seats ${F} wins, so those ${O} leads never turn into seats.</p>
+          <table class="tbl"><thead><tr><th></th><th>Neutral</th><th>Tilted</th></tr></thead><tbody>
+            <tr><td>${O}-leaning constituencies placed in ${F}-won seats</td><td class="num">${sN.submerged}</td><td class="num"><b>${sT.submerged}</b></td></tr>
+            <tr><td>${O} votes inside those constituencies</td><td class="num">${lakh(sN.submergedVotes)}</td><td class="num"><b>${lakh(sT.submergedVotes)}</b></td></tr>
+          </tbody></table></div>
+        </div>
+        <div class="step">
+          <span class="stepno">3</span>
+          <div><h3>Pack what can't be cracked</h3>
+          <p>${O}'s strongest areas are too big to split, so they are grouped into fewer seats that ${O} wins more comfortably than it needs to. In Karnataka, where the vote is fairly even, a few extra points per seat is enough.</p>
+          <table class="tbl"><thead><tr><th></th><th>Neutral</th><th>Tilted</th></tr></thead><tbody>
+            <tr><td>${O} seats</td><td class="num">${sN.oppSeats}</td><td class="num"><b>${sT.oppSeats}</b></td></tr>
+            <tr><td>${O}'s average share where it wins</td><td class="num">${pct(sN.oppAvg)}</td><td class="num"><b>${pct(sT.oppAvg)}</b></td></tr>
+          </tbody></table></div>
+        </div>
+        <div class="step">
+          <span class="stepno">4</span>
+          <div><h3>Spread ${F}'s votes thinly</h3>
+          <p>Each ${F} seat is aimed at a safe but small majority. Votes beyond that are better used in the next seat.</p>
+          <table class="tbl"><thead><tr><th></th><th>Neutral</th><th>Tilted</th></tr></thead><tbody>
+            <tr><td>${F} seats</td><td class="num">${sN.favSeats}</td><td class="num"><b>${sT.favSeats}</b></td></tr>
+            <tr><td>${F}'s average share where it wins</td><td class="num">${pct(sN.favAvg)}</td><td class="num"><b>${pct(sT.favAvg)}</b></td></tr>
+            <tr><td>${F} seats won with less than 58%</td><td class="num">${sN.cracked}</td><td class="num"><b>${sT.cracked}</b></td></tr>
+          </tbody></table></div>
+        </div>
+      </div>
+
+      <div class="twocol">
+        <div class="card"><h3>Where the seats came from</h3>
+          <p class="small">Seats grouped by the revenue division that casts most of their votes. NDA–INC.</p>
+          <div style="overflow-x:auto"><table class="tbl wide"><thead><tr><th>Division</th><th>Neutral</th><th>Tilted</th><th>Change</th></tr></thead><tbody>${regRows}</tbody></table></div>
+        </div>
+        <div class="card"><h3>How fragile the tilt is</h3>
+          <p class="small">${F} seats if the vote shifts uniformly toward (+) or away from (−) ${F}, in percentage points.</p>
+          <div style="overflow-x:auto"><table class="tbl wide"><thead><tr><th>Swing</th>${swings.map(s => `<th class="num">${s > 0 ? '+' : ''}${s}</th>`).join('')}</tr></thead>
+            <tbody><tr><td>Neutral</td>${swingRows}</tr><tr><td>Tilted</td>${swingRowsT}</tr></tbody></table></div>
+          <p class="small">${breakEven !== null ? `The tilted map only stops giving ${F} more seats than the neutral one after a swing of about ${Math.abs(breakEven)} points against ${F}.` : `The tilted map keeps its edge even after a 15-point swing against ${F}.`} Tilting a map trades safe seats for many narrow ones. A swing beyond that point makes the tilted map cost its own side seats, so a tilt protects a side most when the vote is fairly stable.</p>
+        </div>
+      </div>
+
+      <h3>Worked examples from this map</h3>
+      <p class="small">Each chip is a 2024 assembly constituency and the party that led there. Hover any constituency on the maps above for its full figures.</p>
+      <div class="exgrid">${exHtml}</div>`;
+    writeup(fmt);
+    document.getElementById('anShow').addEventListener('click', () => {
+      setPlan(A, KEYS[fmt].neutral); setPlan(B, KEYS[fmt][fav]);
+      document.querySelector('.verdict').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
+  }
+
+  function updateAll() { if (A.an && B.an) { updateVerdict(); updateSeatList(); } }
+
+  const A = makePanel(document.getElementById('pA'), 'A', 'current');
+  const B = makePanel(document.getElementById('pB'), 'B', 'nda');
+  render(A); render(B); updateAll(); updateExamples(); drawHist(42); anatomy();
+  document.querySelectorAll('#histFmt button').forEach(b => b.addEventListener('click', () => drawHist(+b.dataset.f)));
+  ['anFmt', 'anDir'].forEach(id => document.getElementById(id).addEventListener('change', anatomy));
+  document.getElementById('editBtn').addEventListener('click', () => editing ? stopEdit() : startEdit());
+  document.getElementById('resetBtn').addEventListener('click', () => { plans.custom = plans.neutral.slice(); B.selSeat = null; render(B); updateAll(); msg('Reset to the neutral map. Click a constituency to pick its seat.'); });
+})();
+</script>
