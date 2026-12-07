@@ -6,25 +6,48 @@
    Your team = seats 0, 2, 4 · other team = 1, 3, 5. Which is Black and which Red comes from the Ace draw.
    ========================================================================= */
 
-// Seat 0 is you; seats 2 and 4 are your partners; 1, 3, 5 are opponents. Names are editable and kept per device.
+// Three games: 56 (6 players), 28 (4) and Thani Pidi (3). Each keeps its own names, teams, saved match
+// and career on this device; 56 keeps the original storage keys.
+const GAME_KEY = 'thuruppu56.game';
+let GAME = '56';
+try { const g = localStorage.getItem(GAME_KEY); if (VARIANTS[g]) GAME = g; } catch (e) { /* storage blocked */ }
+const gkey = base => GAME === '56' ? base : `${base}.${GAME}`;
+const VN = () => VARIANTS[GAME];
+const solo = () => !!(G ? variant() : VN()).solo;
+const variant = () => VARIANTS[(G && G.game) || GAME];
+
+// Seat 0 is you; in the team games your partners sit at the even seats and opponents at the odd ones.
+// Names are editable and kept per device.
 const DEFAULT_NAMES = ['You', 'Geetha', 'Anjana', 'Deepu', 'Bindu', 'Meenakshi'];
 const NAMES_KEY = 'thuruppu56.names';
 const NAME_MAX = 14;
 const cleanName = (n, i) => (typeof n === 'string' && n.trim()) ? n.trim().slice(0, NAME_MAX) : DEFAULT_NAMES[i];
 let NAMES = DEFAULT_NAMES.slice();
-try {
-  const s = JSON.parse(localStorage.getItem(NAMES_KEY) || 'null');
-  if (Array.isArray(s) && s.length === 6) NAMES = s.map(cleanName);
-} catch (e) { /* storage blocked: keep defaults */ }
+function loadNames() {
+  const n = VN().n;
+  NAMES = DEFAULT_NAMES.slice(0, n);
+  try {
+    const s = JSON.parse(localStorage.getItem(gkey(NAMES_KEY)) || 'null');
+    if (Array.isArray(s) && s.length === n) NAMES = s.map(cleanName);
+    else if (GAME !== '56') {                          // first visit: start from your own name in 56
+      const b = JSON.parse(localStorage.getItem(NAMES_KEY) || 'null');
+      if (Array.isArray(b) && b[0]) NAMES[0] = cleanName(b[0], 0);
+    }
+  } catch (e) { /* storage blocked: keep defaults */ }
+}
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-// Teams are Black and Red, decided by the Ace draw. Seats 0/2/4 are always your team; `black` says
+// Teams are Black and Red, decided by the Ace draw. Your seat and the even seats are always your team; `black` says
 // whether your team (0) or the other (1) is Black. Kept per device until "Shuffle teams".
 const TEAMS_KEY = 'thuruppu56.teams';
 let TEAMS = { drawn: false, black: 0 };
-try {
-  const t = JSON.parse(localStorage.getItem(TEAMS_KEY) || 'null');
-  if (t && (t.black === 0 || t.black === 1)) TEAMS = { drawn: !!t.drawn, black: t.black };
-} catch (e) { /* keep default */ }
+function loadTeams() {
+  TEAMS = { drawn: false, black: 0 };
+  try {
+    const t = JSON.parse(localStorage.getItem(gkey(TEAMS_KEY)) || 'null');
+    if (t && (t.black === 0 || t.black === 1)) TEAMS = { drawn: !!t.drawn, black: t.black };
+  } catch (e) { /* keep default */ }
+}
+loadNames(); loadTeams();
 const TEAM_NAME = ['', ''], TEAM_SYM = ['', ''];
 function applyTeams() {
   const b = TEAMS.black;
@@ -36,7 +59,7 @@ applyTeams();
 // The one version for the web link and the Android/iOS app (shown in the menu).
 // android/app/build.gradle reads `name` and `build` from this line, so keep its shape.
 // Bump `build` on every publish; bump `name` for each release (1.0.2 -> 1.0.3 for fixes, 1.1.0 for features).
-const APP_VERSION = { name: '1.4.0', build: 16, date: '22 Nov 2026', note: 'Play with friends online; slow bot speed; Kitty & Joker by default' };
+const APP_VERSION = { name: '1.5.0', build: 17, date: '8 Dec 2026', note: 'New games: 28 for four players and Thani Pidi for three' };
 // How long each automatic step waits (ms). The online server uses the same multipliers (SPEED_X there).
 const SPEEDS = {
   slow: { bot: 1500, trick: 2500, botCard: 1100, decided: 3400 },
@@ -64,7 +87,7 @@ const UI = { overlay: 'intro', sel: null, bidPick: null, shake: null };
 let drawTimer = null;
 function startDraw() {
   clearTimeout(timer); clearInterval(drawTimer);
-  const d = makeDraw();
+  const d = makeDraw(GAME);
   UI.draw = Object.assign(d, { step: 0, names: d.order.map(s => NAMES[s]) });
   openOverlay('draw');
   drawTimer = setInterval(() => {
@@ -81,7 +104,7 @@ function finishDraw() {
   clearInterval(drawTimer);
   NAMES = d.names.slice();
   TEAMS = { drawn: true, black: d.black };
-  try { localStorage.setItem(NAMES_KEY, JSON.stringify(NAMES)); localStorage.setItem(TEAMS_KEY, JSON.stringify(TEAMS)); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(gkey(NAMES_KEY), JSON.stringify(NAMES)); localStorage.setItem(gkey(TEAMS_KEY), JSON.stringify(TEAMS)); } catch (e) { /* ignore */ }
   applyTeams();
   resetCareer();                 // new teams: the career score starts again
   UI.draw = null;
@@ -118,14 +141,30 @@ function update() { render(); schedule(); }
 function startMatch(dealer) {
   clearTimeout(timer);
   UI.overlay = null;
-  newMatch({ dealer, mode: scoring });
+  newMatch({ game: GAME, dealer, mode: scoring });
   update();
+}
+/** Switch to another game: its names, teams and saved match (the current one is already saved). */
+function setGame(id) {
+  if (!VARIANTS[id]) return;
+  clearTimeout(timer);
+  GAME = id;
+  try { localStorage.setItem(GAME_KEY, id); } catch (e) { /* ignore */ }
+  loadNames(); loadTeams(); applyTeams(); loadCareer();
+  const s = loadSaved();
+  G = null;
+  if (s && !(s.mode !== 'kitty' && (s.score[0] >= TARGET || s.score[1] >= TARGET))) useGame(s);
+  setVariant(id);
+  document.documentElement.dataset.game = id;
 }
 
 // ---------- Names and log lines, as seen from seat 0 ----------
 const VIEWER = 0;
 const vb = (p, third, you) => (p === VIEWER && NAMES[p] === 'You') ? you : third;
-const who = p => `<span class="lname t${team(p)}">${esc(NAMES[p])}</span>`;
+const tc = p => solo() ? 's' : team(p);       // colour class: the team's, or neutral in Thani Pidi (no teams)
+const who = p => `<span class="lname t${tc(p)}">${esc(NAMES[p])}</span>`;
+/** Who gets a trick's points: a team, or in Thani Pidi the bidder or the two defenders. */
+const sideName = t => solo() ? (t === 0 ? esc(NAMES[G.R.bidder] || 'the bidder') : 'the defenders') : TEAM_NAME[t];
 /** Fill in the engine's log tokens ({@3}, {~3|takes|take}, {&1|gets|get}, {#1}, {$1}). */
 function fmt(s) {
   return String(s)
@@ -158,19 +197,25 @@ function setScoring(mode) {
 const CAREER_KEY = 'thuruppu56.career';
 const freshCareer = () => ({ points: [0, 0], rounds: 0, matches: [0, 0], since: new Date().toISOString().slice(0, 10) });
 let CAREER = freshCareer();
-try {
-  const c = JSON.parse(localStorage.getItem(CAREER_KEY) || 'null');
-  if (c && Array.isArray(c.points) && c.points.length === 2) CAREER = Object.assign(freshCareer(), c);
-} catch (e) { /* keep fresh */ }
-function saveCareer() { try { localStorage.setItem(CAREER_KEY, JSON.stringify(CAREER)); } catch (e) { /* ignore */ } }
+function loadCareer() {
+  CAREER = freshCareer();
+  try {
+    const c = JSON.parse(localStorage.getItem(gkey(CAREER_KEY)) || 'null');
+    if (c && Array.isArray(c.points) && c.points.length === 2) CAREER = Object.assign(freshCareer(), c);
+  } catch (e) { /* keep fresh */ }
+}
+loadCareer();
+function saveCareer() { try { localStorage.setItem(gkey(CAREER_KEY), JSON.stringify(CAREER)); } catch (e) { /* ignore */ } }
 function resetCareer() { CAREER = freshCareer(); saveCareer(); }
 function addCareer(r) {
+  if (solo()) return;                                  // Thani Pidi has no teams: no career score
   CAREER.points[r.to] += r.gain;
   CAREER.rounds++;
   if (matchOver()) CAREER.matches[G.score[0] >= TARGET ? 0 : 1]++;   // a First to 12 match won
   saveCareer();
 }
 function careerHTML() {
+  if (solo()) return '';
   const c = CAREER;
   return `<div class="career"><div class="career-h">Career score <span class="muted">· since ${c.since.split('-').reverse().join('/')}, these teams</span></div>
     <div class="career-row"><span class="t0c">${TEAM_SYM[0]} ${TEAM_NAME[0]} <b>${c.points[0]}</b></span><span class="t1c"><b>${c.points[1]}</b> ${TEAM_NAME[1]} ${TEAM_SYM[1]}</span></div>
@@ -182,13 +227,13 @@ function careerHTML() {
 // =========================================================================
 function save() {
   if (NET.on) return;                                  // an online table lives on the server
-  try { const s = serialize(); if (s) localStorage.setItem(SAVE_KEY, s); } catch (e) { /* ignore */ }
+  try { const s = serialize(); if (s) localStorage.setItem(gkey(SAVE_KEY), s); } catch (e) { /* ignore */ }
 }
 function loadSaved() {
-  try { const s = localStorage.getItem(SAVE_KEY); return s ? deserialize(s) : null; } catch (e) { return null; }
+  try { const s = localStorage.getItem(gkey(SAVE_KEY)); return s ? deserialize(s) : null; } catch (e) { return null; }
 }
 function resume(g) {
-  G = g;
+  useGame(g);
   const R = G.R;
   UI.overlay = R.phase === 'roundEnd' ? 'round' : null;
   UI.sel = null;
@@ -240,13 +285,20 @@ function render() {
 function renderTop() {
   const R = G.R;
   const pct = t => Math.min(100, G.score[t] / TARGET * 100);
-  if (isKitty()) {
+  const v = variant();
+  $('.brand').innerHTML = v.solo ? '<span class="brand-num tp">3</span><span class="brand-word">thani pidi</span>'
+    : `<span class="brand-num">${v.id}</span><span class="brand-word">thuruppu</span>`;
+  if (v.solo) {
+    // Each player's kitty, with their Jokers.
+    const short = s => esc(s === 0 && NAMES[0] === 'You' ? 'You' : NAMES[s].length > 7 ? NAMES[s].slice(0, 6) + '…' : NAMES[s]);
+    $('#match').innerHTML = `<div class="ms kit solo">${seatList().map(s => `<span class="sk ${R.bidder === s && R.phase !== 'bidding' ? 'bid' : ''}">${short(s)} <b>${G.kitty[s]}</b>${G.joker[s] ? `<i class="jk-tally">🃏${G.joker[s] > 1 ? G.joker[s] : ''}</i>` : ''}</span>`).join('')}</div>`;
+  } else if (isKitty()) {
     // Own-colour cards first, then any won from the other team (in that team's colour).
     const stack = t => { const [own, won] = kittyParts(t);
       return `<i class="kit-stack">${`<i class="k${t}"></i>`.repeat(own)}${`<i class="k${1 - t}"></i>`.repeat(won)}</i>`; };
     // The team's Jokers right now: each one the team got and hasn't fully removed (the most any member holds),
     // not one per member.
-    const held = t => Math.max(...[0, 1, 2, 3, 4, 5].filter(s => team(s) === t).map(s => G.joker[s]));
+    const held = t => Math.max(...seatList().filter(s => team(s) === t).map(s => G.joker[s]));
     const tally = t => held(t) ? `<span class="jk-tally" title="Team Jokers now">🃏${held(t) > 1 ? held(t) : ''}</span>` : '';
     $('#match').innerHTML = `
       <div class="ms kit t0"><span class="ms-label" title="${TEAM_NAME[0]} (your team)">${TEAM_SYM[0]}</span><b>${G.kitty[0]}</b>${tally(0)}${stack(0)}</div>
@@ -270,14 +322,17 @@ function renderTop() {
     <div class="chip"><label>Bid</label><span>${bid}</span></div>
     <div class="chip"><label>Thuruppu</label><span>${trump}</span></div>
     <div class="chip"><label>Trick</label><span>${trickNo}/8 · <b>${trickPoints(R.plays)}</b>pt</span></div>
-    <div class="chip"><label>Round</label><span><span class="t0c">${R.captured[0]}</span>–<span class="t1c">${R.captured[1]}</span></span></div>`;
+    ${v.solo
+      ? `<div class="chip"><label>Points</label><span><b>${R.captured[0]}</b>–${R.captured[1]}</span></div>`
+      : `<div class="chip"><label>Round</label><span><span class="t0c">${R.captured[0]}</span>–<span class="t1c">${R.captured[1]}</span></span></div>`}`;
 }
 
 function renderTable() {
-  const R = G.R;
+  const R = G.R, v = variant();
+  $('#table').className = `table n${v.n}${v.solo ? ' solo' : ''}`;
   let html = '';
-  for (let p = 0; p < 6; p++) {
-    const cls = ['seat', 'p' + p, 'team' + team(p)];
+  for (let p = 0; p < v.n; p++) {
+    const cls = ['seat', 'p' + p, 'team' + tc(p)];
     const active = ((isBidding(R) || R.phase === 'play') && R.turn === p) || (R.phase === 'trump' && R.bidder === p);
     if (active) cls.push('turn');
     let tags = '';
@@ -314,24 +369,25 @@ function renderTable() {
   }
   if (isBidding(R) || R.phase === 'trump') {
     html += `<div class="center-bid">${R.high
-      ? `<div class="cb-num">${bidLabel(R.high)}</div><div class="cb-who">${who(R.bidder)}${R.phase === 'bidding2' ? '<span class="cb-round">40+ / Thani round</span>' : ''}</div>`
-      : `<div class="cb-num dim">28</div><div class="cb-who muted">opening bid</div>`}</div>`;
+      ? `<div class="cb-num">${bidLabel(R.high)}</div><div class="cb-who">${who(R.bidder)}${R.phase === 'bidding2' ? `<span class="cb-round">${v.r2}+${v.thani ? ' / Thani' : ''} round</span>` : ''}</div>`
+      : `<div class="cb-num dim">${v.open}</div><div class="cb-who muted">opening bid</div>`}</div>`;
   }
   $('#seats').innerHTML = html;
 }
 
 function renderSheet() { renderSheetBase(); netSheetExtras(); }
 function renderSheetBase() {
-  const R = G.R;
+  const R = G.R, v = variant();
   const el = $('#sheet');
   const highTxt = R.high ? `Highest <b>${bidLabel(R.high)}</b> · ${who(R.bidder)}` : 'Opening bid is compulsory';
+  const top = v.bids[v.bids.length - 1];
 
   if (isBidding(R)) {
     const r2 = R.phase === 'bidding2';
-    if (R.turn !== 0) { el.innerHTML = waitHTML(`${who(R.turn)} is bidding${r2 ? ' (40+ round)' : ''}`, highTxt); return; }
+    if (R.turn !== 0) { el.innerHTML = waitHTML(`${who(R.turn)} is bidding${r2 ? ` (${v.r2}+ round)` : ''}`, highTxt); return; }
     const opts = legalBids(0);
     if (!opts.length) {
-      el.innerHTML = `<div class="sheet-head"><div class="sheet-title">${r2 ? 'Second round' : 'Your turn'}</div><div class="sheet-sub">The bid is already at 56.</div></div>
+      el.innerHTML = `<div class="sheet-head"><div class="sheet-title">${r2 ? 'Second round' : 'Your turn'}</div><div class="sheet-sub">The bid is already at ${top}.</div></div>
         <div class="row"><button class="btn primary wide" data-act="pass">Pass</button></div>`;
       return;
     }
@@ -339,13 +395,16 @@ function renderSheetBase() {
     const key = `${G.roundNo}|${R.phase}|${R.high}|${R.bidder}`;
     if (UI.bidKey !== key || UI.bidPick == null || !opts.includes(UI.bidPick)) { UI.bidPick = opts[0]; UI.bidKey = key; }
     const i = opts.indexOf(UI.bidPick);
-    const jumps = [40, 48, 56, THANI].filter(v => opts.includes(v) && v !== UI.bidPick);
-    const r2Title = R.high >= 56 ? 'Call Thani?' : 'Raise to 40+, or call Thani?';
-    const r2Sub = R.high >= 56
+    const jumps = [...(v.tiers || [v.dbl, top]), THANI].filter(x => opts.includes(x) && x !== UI.bidPick);
+    const r2Title = !v.thani ? `Raise to ${v.r2}+?` : R.high >= top ? 'Call Thani?' : `Raise to ${v.r2}+, or call Thani?`;
+    const r2Sub = !v.thani
+      ? `All 8 cards dealt. ${highTxt}. A raise means you pick the thuruppu${v.dbl ? `; ${v.dbl} and up doubles the kitty cards` : ''}.`
+      : R.high >= top
       ? `All 8 cards dealt. ${highTxt}. Only Thani goes higher: you must win all 8 tricks alone, no thuruppu.`
       : `All 8 cards dealt. ${highTxt}. A raise means you pick the thuruppu. Thani means winning all 8 tricks alone.`;
     const isThani = UI.bidPick === THANI;
-    el.innerHTML = `<div class="sheet-head"><div class="sheet-title">${r2 ? r2Title : 'Your bid'}</div><div class="sheet-sub">${r2 ? r2Sub : highTxt}${R.bidder >= 0 && team(R.bidder) === 0 && !r2 ? '<br>Your team holds the bid: you can still raise to 40 or more.' : ''}</div></div>
+    const soloNote = v.solo && !r2 ? `<br>You play alone against the other two. ${v.dbl} and up doubles the kitty cards.` : '';
+    el.innerHTML = `<div class="sheet-head"><div class="sheet-title">${r2 ? r2Title : 'Your bid'}</div><div class="sheet-sub">${r2 ? r2Sub : highTxt}${!v.solo && R.bidder >= 0 && team(R.bidder) === 0 && !r2 ? `<br>Your team holds the bid: you can still raise to ${v.r2} or more.` : ''}${soloNote}</div></div>
       <div class="row">
         <div class="stepper">
           <button class="step" data-step="-1" ${i === 0 ? 'disabled' : ''} aria-label="Lower bid">−</button>
@@ -382,7 +441,7 @@ function renderSheetBase() {
     if (R.busy && R.decided) { el.innerHTML = waitHTML('Round decided', 'Showing the remaining cards…', true); return; }
     if (R.busy && R.plays.length) {
       const w = R.plays[winnerIndex(R.plays)].p;
-      el.innerHTML = waitHTML(`${who(w)} ${vb(w, 'takes', 'take')} the trick`, `+${trickPoints(R.plays)} for ${TEAM_NAME[team(w)]}`, true);
+      el.innerHTML = waitHTML(`${who(w)} ${vb(w, 'takes', 'take')} the trick`, `+${trickPoints(R.plays)} for ${sideName(team(w))}`, true);
       return;
     }
     if (R.phase === 'roundEnd' || R.turn !== 0) {
@@ -410,9 +469,9 @@ function renderSheetBase() {
     const cotKey = `${G.roundNo}|${R.trickNo}|${R.plays.length}`;
     if (UI.cotArm && UI.cotArm !== cotKey) UI.cotArm = null;
     const cotBtn = canCallCot(0)
-      ? `<button class="btn cotbtn ${UI.cotArm ? 'armed' : ''}" data-act="cot">${UI.cotArm ? 'Confirm COT: all 56' : 'Call COT'}</button>` : '';
+      ? `<button class="btn cotbtn ${UI.cotArm ? 'armed' : ''}" data-act="cot">${UI.cotArm ? `Confirm COT: all ${v.total}` : 'Call COT'}</button>` : '';
     const cotNote = UI.cotArm ? '<br><b>COT:</b> your team must take every point. Made +2, failed +3 to them.'
-      : cotHint(0) ? `<br>Bid made and ${TEAM_NAME[1]} has 0 points: <b>call COT</b> to claim all 56?` : '';
+      : cotHint(0) ? `<br>Bid made and ${TEAM_NAME[1]} has 0 points: <b>call COT</b> to claim all ${v.total}?` : '';
     el.innerHTML = `<div class="sheet-head"><div class="sheet-title go">${title}</div><div class="sheet-sub">${sub}${cotNote}</div></div>
       <div class="row">
         <button class="btn primary" data-act="play" ${sel ? '' : 'disabled'}>${sel ? `Play ${cardHTMLMini(sel)}` : 'Pick a card'}</button>
@@ -461,6 +520,7 @@ function renderOverlay() {
   o.hidden = false;
   o.className = 'overlay ' + kind;
   if (kind === 'intro') o.innerHTML = introHTML();
+  else if (kind === 'home') o.innerHTML = homeHTML();
   else if (kind === 'menu') o.innerHTML = NET.on ? onlineMenuHTML() : menuHTML();
   else if (kind === 'friends') o.innerHTML = friendsHTML();
   else if (kind === 'lobby') o.innerHTML = lobbyHTML();
@@ -484,30 +544,65 @@ function renderOverlay() {
   else if (kind === 'round') o.innerHTML = roundHTML();
 }
 
+// The first screen: pick a game. Then the game's own screen (introHTML) with its match and settings.
+const GAME_INFO = {
+  '56': { title: 'Thuruppu 56', who: '6 players · 2 teams of 3' },
+  '28': { title: '28', who: '4 players · 2 teams of 2' },
+  'tp': { title: 'Thani Pidi', who: '3 players · each for themselves' },
+};
+function homeHTML() {
+  const card = id => {
+    const saved = (() => { try { return !!localStorage.getItem(id === '56' ? SAVE_KEY : `${SAVE_KEY}.${id}`); } catch (e) { return false; } })();
+    return `<button class="gamecard" data-game="${id}">
+      <span class="gc-mark ${id === 'tp' ? 'tp' : ''}">${id === 'tp' ? '3' : id}</span>
+      <span class="gc-text"><b>${GAME_INFO[id].title}</b><span>${GAME_INFO[id].who}</span></span>
+      ${saved ? '<em class="gc-saved">saved game</em>' : ''}</button>`;
+  };
+  return `<div class="box home">
+    <div class="intro-mark"><span>56</span></div>
+    <h1>Thuruppu</h1>
+    <p class="lead">Kerala card games against smart bots, or online with friends. Pick a game.</p>
+    <div class="col games">${['56', '28', 'tp'].map(card).join('')}</div>
+    <div class="col"><button class="btn ghost wide" data-act="rules">How to play</button></div>
+    ${versionHTML()}</div>`;
+}
+
 function introHTML() {
   const saved = G && !matchOver() ? G : null;
+  const v = VN(), id = GAME;
+  const mates = seatList().filter(s => s && s % 2 === 0).map(s => esc(NAMES[s]));
+  const opps = seatList().filter(s => s % 2).map(s => esc(NAMES[s]));
+  const list = a => a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0];
+  const lead = id === 'tp'
+    ? `Three players, each for themselves: you, ${esc(NAMES[1])} and ${esc(NAMES[2])}. The highest bidder picks the thuruppu and plays alone against the other two.`
+    : TEAMS.drawn
+    ? `${v.n === 6 ? 'Six players, two teams of three' : 'Four players, two teams of two'}. You play in the <span class="t0c">${TEAM_SYM[0]} ${TEAM_NAME[0]}</span> with ${list(mates)}, against ${list(opps)}.`
+    : `${v.n === 6 ? 'Six players, two teams of three' : 'Four players, two teams of two'}. The teams are drawn with Aces when you start: the first ${v.n === 6 ? 'three' : 'two'} to get an Ace form the Black team.`;
+  const kittyNow = s => s.game === 'tp' ? `kitty ${s.kitty.join('–')}` : s.mode === 'kitty' ? `kitty ${s.kitty[0]}–${s.kitty[1]}` : `${s.score[0]}–${s.score[1]}`;
   return `<div class="box intro">
-    <div class="intro-mark"><span>56</span></div>
-    <h1>Thuruppu 56</h1>
-    <p class="lead">${TEAMS.drawn
-      ? `Six players, two teams of three. You play in the <span class="t0c">${TEAM_SYM[0]} ${TEAM_NAME[0]}</span> with ${esc(NAMES[2])} and ${esc(NAMES[4])}, against ${esc(NAMES[1])}, ${esc(NAMES[3])} and ${esc(NAMES[5])}.`
-      : 'Six players, two teams of three. The teams are drawn with Aces when you start: the first three to get an Ace form the Black team.'}</p>
+    <button class="linkbtn backlink" data-act="home">‹ All games</button>
+    <div class="intro-mark ${id === 'tp' ? 'tp' : ''}"><span>${id === 'tp' ? '3' : id}</span></div>
+    <h1>${GAME_INFO[id].title}</h1>
+    <p class="lead">${lead}</p>
     <ul class="facts">
-      <li><b>J 9 A 10 K Q</b><span>high to low</span></li>
-      <li><b>3 · 2 · 1 · 1</b><span>points for J, 9, A, 10</span></li>
-      <li><b>Thuruppu</b><span>the bid winner's hidden trump</span></li>
-      ${scoring === 'kitty'
-        ? '<li><b>7 · 7</b><span>kitty cards; can&rsquo;t pay and your team gets a Joker</span></li>'
-        : `<li><b>${TARGET}</b><span>game points wins the match</span></li>`}
+      <li><b>${v.ranks.join(' ')}</b><span>high to low${v.ranks.length > 6 ? '; 8 and 7 score nothing' : ''}</span></li>
+      <li><b>3 · 2 · 1 · 1</b><span>points for J, 9, A, 10 (${v.total} in all)</span></li>
+      ${id === 'tp'
+        ? `<li><b>${v.open}+</b><span>opening bid; ${v.dbl} and up doubles the kitty cards</span></li>
+           <li><b>7 each</b><span>kitty cards; can&rsquo;t pay and you get a Joker</span></li>`
+        : `<li><b>Thuruppu</b><span>the bid winner's hidden trump</span></li>
+           ${scoring === 'kitty'
+             ? '<li><b>7 · 7</b><span>kitty cards; can&rsquo;t pay and your team gets a Joker</span></li>'
+             : `<li><b>${TARGET}</b><span>game points wins the match</span></li>`}`}
     </ul>
     <div class="col">
-      ${saved ? `<button class="btn primary wide" data-act="resume">Continue · round ${saved.roundNo}, ${saved.mode === 'kitty' ? `kitty ${saved.kitty[0]}–${saved.kitty[1]}` : `${saved.score[0]}–${saved.score[1]}`}</button>
+      ${saved ? `<button class="btn primary wide" data-act="resume">Continue · round ${saved.roundNo}, ${kittyNow(saved)}</button>
                  <button class="btn wide" data-act="new">New match</button>`
               : '<button class="btn primary wide" data-act="new">Start match</button>'}
-      <button class="btn wide friends-btn" data-act="friends">Play with friends</button>
+      ${id === '56' ? '<button class="btn wide friends-btn" data-act="friends">Play with friends</button>' : ''}
       <button class="btn ghost wide" data-act="names">Player names</button>
-      ${TEAMS.drawn ? '<button class="btn ghost wide" data-act="shuffleTeams">Shuffle teams</button>' : ''}
-      ${scoringSeg()}
+      ${TEAMS.drawn && !v.solo ? '<button class="btn ghost wide" data-act="shuffleTeams">Shuffle teams</button>' : ''}
+      ${v.solo ? '' : scoringSeg()}
       <button class="btn ghost wide" data-act="rules">How to play</button>
     </div>${versionHTML()}</div>`;
 }
@@ -516,7 +611,8 @@ function drawHTML() {
   const d = UI.draw;
   const shown = d.seq.slice(0, d.step);
   const done = d.step >= d.seq.length;
-  const seats = [1, 2, 3, 4, 5, 0].map(i => (d.drawDealer + i) % 6);       // dealing order
+  const n = d.order.length;
+  const seats = seatList().map(i => (d.drawDealer + 1 + i) % n);           // dealing order
   const rows = seats.map(s => {
     const got = shown.filter(x => x.seat === s);
     const ace = got.some(x => x.card.rank === 'A');
@@ -526,10 +622,10 @@ function drawHTML() {
       ${ace ? '<span class="draw-tag black">♠ Black</span>' : done ? '<span class="draw-tag red">♥ Red</span>' : ''}</div>`;
   }).join('');
   const blackNames = d.aces.map(s => esc(NAMES[s])).join(', ');
-  const redNames = [0, 1, 2, 3, 4, 5].filter(s => !d.aces.includes(s)).map(s => esc(NAMES[s])).join(', ');
+  const redNames = seatList().filter(s => !d.aces.includes(s)).map(s => esc(NAMES[s])).join(', ');
   return `<div class="box draw">
     <h2>Drawing teams</h2>
-    <p class="muted">${esc(NAMES[d.drawDealer])} deals face-up. The first three to get an Ace form the Black team.</p>
+    <p class="muted">${esc(NAMES[d.drawDealer])} deals face-up. The first ${n === 6 ? 'three' : 'two'} to get an Ace form the Black team.</p>
     <div class="draw-list">${rows}</div>
     ${done ? `<div class="draw-result">
         <div><b class="tk">♠ Black team</b> ${blackNames}</div>
@@ -543,25 +639,27 @@ function drawHTML() {
 
 function decidedHTML() {
   const R = G.R, bt = team(R.bidder), d = R.decided || {};
-  const rows = [0, 1, 2, 3, 4, 5].filter(p => R.hands[p].length).map(p => `
-    <div class="dec-row t${team(p)}"><span class="dec-name">${esc(NAMES[p])}</span>
+  const mine = solo() ? R.bidder === 0 : bt === 0;                     // is the bidding side ours?
+  const rows = seatList().filter(p => R.hands[p].length).map(p => `
+    <div class="dec-row t${tc(p)}"><span class="dec-name">${esc(NAMES[p])}</span>
       <span class="dec-cards">${R.hands[p].map(cardHTMLMini).join('')}</span></div>`).join('');
   return `<div class="box decided">
-    <div class="verdict ${d.kind === 'made' ? (bt === 0 ? 'good' : 'bad') : (bt === 0 ? 'bad' : 'good')}">Round decided</div>
+    <div class="verdict ${d.kind === 'made' ? (mine ? 'good' : 'bad') : (mine ? 'bad' : 'good')}">Round decided</div>
     <p>${d.kind === 'set'
-      ? `${TEAM_NAME[bt]} can no longer reach ${bidLabel(R.high)}.`
-      : `${TEAM_NAME[bt]} has made ${bidLabel(R.high)}.`} Remaining cards:</p>
+      ? `${sideName(bt)} can no longer reach ${bidLabel(R.high)}.`
+      : `${sideName(bt)} has made ${bidLabel(R.high)}.`} Remaining cards:</p>
     <div class="dec-list">${rows}</div></div>`;
 }
 
 function namesHTML() {
-  const role = i => i === 0 ? 'You' : team(i) === 0 ? 'Partner' : 'Opponent';
+  const s = solo();
+  const role = i => i === 0 ? 'You' : s ? 'Player' : i % 2 === 0 ? 'Partner' : 'Opponent';
   return `<div class="box names"><h2>Player names</h2>
-    <p class="muted">Listed in seating order, counter-clockwise from you. Saved on this phone or browser.</p>
+    <p class="muted">${GAME_INFO[GAME].title}: listed in seating order, counter-clockwise from you. Saved on this phone or browser.</p>
     <form id="namesForm" class="names-list" autocomplete="off">
-      ${NAMES.map((n, i) => `<label class="nrow t${team(i)}" for="name${i}">
+      ${NAMES.map((n, i) => `<label class="nrow t${s ? 's' : i % 2}" for="name${i}">
         <span class="ndot"></span>
-        <span class="nrole">${role(i)}<em>${TEAM_NAME[team(i)]}</em></span>
+        <span class="nrole">${role(i)}${s ? '' : `<em>${TEAM_NAME[i % 2]}</em>`}</span>
         <input id="name${i}" maxlength="${NAME_MAX}" value="${i === 0 && n === 'You' ? '' : esc(n)}" placeholder="${i === 0 ? 'Your name' : esc(DEFAULT_NAMES[i])}">
       </label>`).join('')}
       <button type="submit" hidden></button>
@@ -571,7 +669,7 @@ function namesHTML() {
 
 function saveNames() {
   NAMES = NAMES.map((_, i) => cleanName((document.getElementById('name' + i) || {}).value, i));
-  try { localStorage.setItem(NAMES_KEY, JSON.stringify(NAMES)); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(gkey(NAMES_KEY), JSON.stringify(NAMES)); } catch (e) { /* ignore */ }
   onAction('back');
   if (G) { renderTop(); renderTable(); renderSheet(); renderHand(); }
   renderOverlay();
@@ -600,11 +698,12 @@ function menuHTML() {
     <div class="col">
       <button class="btn wide" data-act="log">Game log</button>
       <button class="btn wide" data-act="names">Player names</button>
-      <button class="btn wide" data-act="shuffleTeams">Shuffle teams</button>
+      ${solo() ? '' : '<button class="btn wide" data-act="shuffleTeams">Shuffle teams</button>'}
       <button class="btn wide" data-act="rules">How to play</button>
       ${speedSeg(speed, 'data-speed')}
-      ${scoringSeg()}
+      ${solo() ? '' : scoringSeg()}
       <button class="btn wide" data-act="askNew">New match</button>
+      <button class="btn wide" data-act="home">Change game</button>
       <button class="btn primary wide" data-act="back">Back to table</button>
     </div>${careerHTML()}${versionHTML()}</div>`;
 }
@@ -614,7 +713,38 @@ function logHTML() {
     <div class="row end"><button class="btn primary" data-act="back">Back to table</button></div></div>`;
 }
 
+/** Thani Pidi's round summary: the bidder against the other two, and everyone's kitty. */
+function soloRoundHTML() {
+  const R = G.R, r = R.result, b = R.bidder, k = r.kitty;
+  const good = b === 0 ? r.made : !r.made;
+  const others = seatList().filter(s => s !== b);
+  const cards = `<b>${k.each}</b> card${k.each === 1 ? '' : 's'}`;
+  const pay = r.made
+    ? `${others.map(who).join(' and ')} each pay ${who(b)} ${cards}`
+    : `${who(b)} ${vb(b, 'pays', 'pay')} ${others.map(who).join(' and ')} ${cards} each`;
+  return `<div class="box round">
+    <div class="verdict ${good ? 'good' : 'bad'}">${esc(NAMES[b])} ${r.made ? 'made it' : 'went set'}</div>
+    <div class="tally">
+      <div class="tal"><span>${esc(NAMES[b])}</span><b>${R.captured[0]}</b></div>
+      <div class="tal-mid">of ${variant().total}</div>
+      <div class="tal t1"><span>the other two</span><b>${R.captured[1]}</b></div>
+    </div>
+    <dl class="sum">
+      <div><dt>Bid</dt><dd><b>${r.bid}</b> by ${who(b)}${r.gain > 1 ? ' <span class="muted">(20+: double)</span>' : ''}</dd></div>
+      <div><dt>Thuruppu</dt><dd>${suitHTML(R.trump.suit)}${R.trump.revealed ? '' : ' <span class="muted">(never revealed)</span>'}</dd></div>
+      <div><dt>Kitty</dt><dd>${pay}</dd></div>
+      ${r.jokerOff && r.jokerOff.length ? `<div><dt>Joker removed</dt><dd>🃏 ${r.jokerOff.map(who).join(', ')}</dd></div>` : ''}
+      ${r.jokerSeats && r.jokerSeats.length ? `<div><dt>Joker!</dt><dd class="bad">🃏 ${r.jokerSeats.map(who).join(' and ')} couldn't pay; everyone back to 7</dd></div>` : ''}
+      <div><dt>Kitty now</dt><dd>${seatList().map(s => `${who(s)} <b>${G.kitty[s]}</b>`).join(' · ')}</dd></div>
+      <div><dt>Jokers now</dt><dd>${G.joker.some(j => j > 0)
+        ? seatList().filter(s => G.joker[s] > 0).map(s => `${who(s)}${G.joker[s] > 1 ? ' ×' + G.joker[s] : ''}`).join(', ')
+        : '<span class="muted">none</span>'}</dd></div>
+    </dl>
+    <div class="row end"><button class="btn ghost" data-act="log">Log</button><button class="btn primary" data-act="next">Next round</button></div></div>`;
+}
+
 function roundHTML() {
+  if (solo()) return soloRoundHTML();
   const R = G.R, r = R.result;
   const over = matchOver();
   const winTeam = G.score[0] >= TARGET ? 0 : 1;
@@ -626,7 +756,7 @@ function roundHTML() {
       : r.made ? `${TEAM_NAME[r.bt]} made it` : `${TEAM_NAME[r.bt]} went set`}</div>
     <div class="tally">
       <div class="tal t0"><span>${TEAM_SYM[0]} ${TEAM_NAME[0]}</span><b>${R.captured[0]}</b></div>
-      <div class="tal-mid">of 56</div>
+      <div class="tal-mid">of ${variant().total}</div>
       <div class="tal t1"><span>${TEAM_SYM[1]} ${TEAM_NAME[1]}</span><b>${R.captured[1]}</b></div>
     </div>
     <dl class="sum">
@@ -641,7 +771,7 @@ function roundHTML() {
       ${r.jokerTo != null ? `<div><dt>Joker!</dt><dd class="bad">🃏 ${TEAM_NAME[r.jokerTo]} couldn't pay; kitty reset to 7 · 7</dd></div>` : ''}
       <div><dt>Kitty now</dt><dd>${TEAM_NAME[0]}: ${kittyText(0)}<br>${TEAM_NAME[1]}: ${kittyText(1)}</dd></div>
       <div><dt>Jokers now</dt><dd>${G.joker.some(j => j > 0)
-        ? [0, 1, 2, 3, 4, 5].filter(s => G.joker[s] > 0).map(s => `<span class="t${team(s)}c">${esc(NAMES[s])}</span>${G.joker[s] > 1 ? ' ×' + G.joker[s] : ''}`).join(', ')
+        ? seatList().filter(s => G.joker[s] > 0).map(s => `<span class="t${team(s)}c">${esc(NAMES[s])}</span>${G.joker[s] > 1 ? ' ×' + G.joker[s] : ''}`).join(', ')
         : '<span class="muted">none</span>'}</dd></div>`
       : `
       <div><dt>Game points</dt><dd><b>+${r.gain}</b> to ${TEAM_NAME[r.to]}</dd></div>
@@ -654,9 +784,45 @@ function roundHTML() {
 }
 
 function rulesHTML() {
-  return `<div class="box rules"><h2>How to play</h2>
+  const g = UI.rulesGame || GAME;
+  const tabs = `<div class="seg rtabs" role="tablist">${['56', '28', 'tp'].map(id =>
+    `<button class="segbtn ${g === id ? 'on' : ''}" data-rules="${id}">${id === 'tp' ? 'Thani Pidi' : id}</button>`).join('')}</div>`;
+  const body = g === '28' ? rules28HTML() : g === 'tp' ? rulesTPHTML() : rules56HTML();
+  return `<div class="box rules"><h2>How to play</h2>${tabs}${body}
+  <div class="row end"><button class="btn primary" data-act="back">Got it</button></div></div>`;
+}
+
+function rules28HTML() {
+  return `<p class="muted">28 is 56 for four players. Everything works as in 56 except what is listed here.</p>
   <h3>Teams and deck</h3>
-  <p>Six players sit alternately in two teams: <span class="t0c">${TEAM_SYM[0]} ${TEAM_NAME[0]}</span> (${[0, 2, 4].map(i => esc(NAMES[i])).join(', ')}) and <span class="t1c">${TEAM_SYM[1]} ${TEAM_NAME[1]}</span> (${[1, 3, 5].map(i => esc(NAMES[i])).join(', ')}). Play goes counter-clockwise. The deck is 48 cards: two copies of J 9 A 10 K Q in each suit.</p>
+  <p>Four players in two teams of two; partners sit opposite. Teams are drawn with Aces: the first two to get an Ace form the Black team. The deck is one pack of 32 cards: J 9 A 10 K Q 8 7 in each suit, ranked in that order. 8 and 7 score nothing, so the pack still has <b>28</b> points (J 3, 9 2, A 1, 10 1). Each player gets 8 cards: 4, then 4 more after the thuruppu is set.</p>
+  <h3>Bidding</h3>
+  <p>The opening bid is at least <b>14</b>. Bids run 14 to 20 in steps of 1, then 22, 24, 26, 28. While your partner holds the highest bid you may only raise it to 20 or more. After all 8 cards are dealt there is a second round for <b>20</b> and above, or Thani.</p>
+  <h3>Thani and COT</h3>
+  <p><b>Thani</b>: the caller plays alone against the two opponents (the partner sits out), with no thuruppu, and must win all 8 tricks. <b>COT</b>: on a bid under 20, the bidding team claims all 28 points.</p>
+  <h3>Scoring</h3>
+  <p>Made: 1 (14–19), 2 (20–23), 3 (24–27) or 4 (28). Set: the other team scores 2, 3, 4 or 5. Thani scores like 28; COT 2 if made, 3 to the others if not. <b>First to 12</b> and <b>Kitty &amp; Joker</b> (7 · 7 kitty cards) work exactly as in 56.</p>`;
+}
+
+function rulesTPHTML() {
+  return `<p class="muted">Thani Pidi is for three players, each for themselves. The highest bidder plays alone against the other two.</p>
+  <h3>Deck</h3>
+  <p>24 cards: J 9 A 10 K Q in each suit, ranked in that order, worth J 3, 9 2, A 1, 10 1: <b>28</b> points in all. Each player gets 8 cards: 4, then 4 more after the thuruppu is set.</p>
+  <h3>Bidding</h3>
+  <p>The player right of the dealer must open with at least <b>12</b>. Bids go up in steps of 1 to 28. After all 8 cards are dealt there is a second round where anyone may raise to <b>20</b> or more; a new highest bidder picks the thuruppu afresh. There is no Thani call and no COT.</p>
+  <h3>Play</h3>
+  <p>The highest bidder sets a hidden thuruppu exactly as in 56 and plays against the other two, who play together for that round. The bidder needs at least their bid in points from the tricks they take.</p>
+  <h3>Kitty and Joker</h3>
+  <p>Everyone starts with <b>7</b> kitty cards. If the bidder makes it, each of the other two gives the bidder 1 card. If the bidder fails, the bidder gives 1 card to each of the other two. A bid of <b>20 or more doubles</b> it: 2 cards each. You can play on with 0 cards. A player who has to pay and <b>can't pay in full</b> gets a <b>Joker</b>, and everyone goes back to 7 cards. A bidder who makes their bid removes one of their own Jokers. The game has no end: play as long as you like.</p>`;
+}
+
+function rules56HTML() {
+  const here = GAME === '56';            // the names below are this game's seats
+  return `
+  <h3>Teams and deck</h3>
+  <p>${here
+    ? `Six players sit alternately in two teams: <span class="t0c">${TEAM_SYM[0]} ${TEAM_NAME[0]}</span> (${[0, 2, 4].map(i => esc(NAMES[i])).join(', ')}) and <span class="t1c">${TEAM_SYM[1]} ${TEAM_NAME[1]}</span> (${[1, 3, 5].map(i => esc(NAMES[i])).join(', ')}).`
+    : 'Six players sit alternately in two teams of three.'} Play goes counter-clockwise. The deck is 48 cards: two copies of J 9 A 10 K Q in each suit.</p>
   <p>Rank is <b>J, 9, A, 10, K, Q</b>. Points: J 3, 9 2, A 1, 10 1, which makes 56 in all. If two identical cards tie for best, the one played first wins.</p>
   <p>Teams are drawn with Aces: cards are dealt face-up one at a time, and the first three players to get an Ace (any suit) form the Black team; the rest are the Red team. Whoever got the first Ace deals first. The teams stay until you choose <b>Shuffle teams</b>.</p>
   <h3>Bidding</h3>
@@ -678,15 +844,14 @@ function rulesHTML() {
   <p><b>Kitty &amp; Joker</b>: each team starts with a kitty of 7 cards. After each round the losing team pays the winners as many kitty cards as the game points. A team can play on with an empty kitty (14 · 0) and win cards back. Only when a team loses a round and <b>can't pay in full</b> (it owes more cards than it has) does it get a <b>Joker</b> on every member (Jokers add up), and the kitty is shared out 7 and 7 again. The Joker count in the top bar is the team's Jokers right now; each player's own Jokers show on their seat. Kitty cards are in team colours: a team that pays gives back the other team's cards first, so a kitty of 10 shows as 7 of its own colour plus 3 won. To remove Jokers, the team must win the bidding and make the bid (any bid, Thani or a made COT): in the very first round after its latest Joker, every member removes one; after that, only the player who made the winning bid removes one of their own.</p>
   <p><b>Career score</b> (in the menu and the round summary): every round's game points keep adding up in the background, whichever scoring you play. A new Ace draw starts it again.</p>
   <h3 id="friendsHelp">Playing with friends</h3>
-  <p>Up to 6 people can play at one table, each on their own phone or computer. Empty seats are played by bots, so 2 to 6 people works. You need an internet connection; playing against the bots works offline as before.</p>
+  <p>Online tables play 56 for now; 28 and Thani Pidi online are coming. Up to 6 people can play at one table, each on their own phone or computer. Empty seats are played by bots, so 2 to 6 people works. You need an internet connection; playing against the bots works offline as before.</p>
   <p><b>1. Create a table.</b> Tap <b>Play with friends</b>, type your name (everyone at the table sees it), and tap <b>Create a table</b>. You get a 4-letter table code, such as <b>KX7P</b>. You are the <b>host</b>.</p>
   <p><b>2. Invite.</b> Tap <b>Share…</b> to send the invite on WhatsApp or any other app. It contains a link and the code. Or tap <b>Copy code</b> and tell people the code.</p>
   <p><b>3. Join.</b> Friends tap the link to play in their browser (iPhone too), or open the app, tap <b>Play with friends</b>, type their name and the code, and tap <b>Join</b>. Everyone who joins appears in a seat. Seats left empty are bots.</p>
   <p><b>4. Start.</b> Only the host chooses the <b>scoring</b>, the <b>teams</b> (drawn with Aces, or as seated: seats 1, 3, 5 against 2, 4, 6; tap an empty seat to move) and the <b>bot speed</b>, then taps <b>Start</b>. The host can change the bot speed during the game from the menu. Others can still join a game in progress by taking a bot's seat.</p>
   <p><b>Your turn.</b> You have <b>45 seconds</b> for each turn; after that a bot plays that one turn for you. Miss two turns in a row and a bot takes over your seat until you tap <b>I'm back</b>. After each round, the next one starts when everyone taps <b>Next round</b>, or after 25 seconds.</p>
   <p><b>If you drop out.</b> If your phone loses signal or you close the app, the game carries on: your turns wait only 12 seconds, then a bot plays them. Open the game again and tap <b>Play with friends → Rejoin table</b> (or open the link again) to take your seat back with your own cards. If everyone leaves, the table pauses after 45 seconds and carries on when someone returns.</p>
-  <p><b>Leaving.</b> Use <b>Leave table</b> in the menu. If the host leaves, another player becomes host. A table closes by itself after a day without play.</p>
-  <div class="row end"><button class="btn primary" data-act="back">Got it</button></div></div>`;
+  <p><b>Leaving.</b> Use <b>Leave table</b> in the menu. If the host leaves, another player becomes host. A table closes by itself after a day without play.</p>`;
 }
 
 let flashTimer = null;
@@ -713,7 +878,7 @@ function openOverlay(kind) {
 function onAction(act) {
   const R = G && G.R;
   switch (act) {
-    case 'new': if (!TEAMS.drawn) startDraw(); else startMatch(); return;
+    case 'new': if (!TEAMS.drawn && !VN().solo) startDraw(); else startMatch(); return;
     case 'shuffleTeams':
       if (G && !matchOver() && UI.overlay !== 'intro') { UI.overlay = 'confirmShuffle'; renderOverlay(); }
       else startDraw();
@@ -727,8 +892,13 @@ function onAction(act) {
     case 'drawstart': finishDraw(); return;
     case 'resume': { const s = loadSaved(); if (s) resume(s); else startMatch(); return; }
     case 'menu': openOverlay('menu'); return;
-    case 'rules': case 'log': case 'names': openOverlay(act); return;
+    case 'home':                                        // back to the list of games (the match stays saved)
+      clearTimeout(timer); save();
+      UI.overlay = 'home'; overlayReturn = null; renderOverlay(); return;
+    case 'rules': UI.rulesGame = NET.on ? '56' : GAME; openOverlay('rules'); return;
+    case 'log': case 'names': openOverlay(act); return;
     case 'friendsHelp': {     // How to play, opened at the "Playing with friends" part
+      UI.rulesGame = '56';
       openOverlay('rules');
       const h = document.getElementById('friendsHelp');
       if (h) h.scrollIntoView({ block: 'start' });
@@ -743,9 +913,10 @@ function onAction(act) {
       if (UI.overlay === 'draw') { clearInterval(drawTimer); UI.draw = null; }
       const prev = overlayReturn;
       overlayReturn = null;
-      UI.overlay = ['intro', 'round', 'friends', 'lobby'].includes(prev) ? prev : null;
+      UI.overlay = ['home', 'intro', 'round', 'friends', 'lobby'].includes(prev) ? prev : null;
       if (prev === 'friends') overlayReturn = 'intro';          // the friends screen's own Back still goes home
       if (!G && !UI.overlay) UI.overlay = 'intro';
+      if (UI.overlay === null && G) schedule();                  // back at the table: carry on
       renderOverlay();
       return;
     }
@@ -799,10 +970,18 @@ function onCardTap(id) {
 document.addEventListener('click', e => {
   const t = e.target.closest('button, .card');
   if (!t) {
-    if (e.target.id === 'overlay' && UI.overlay && !['intro', 'round', 'decided', 'lobby'].includes(UI.overlay)) onAction('back');
+    if (e.target.id === 'overlay' && UI.overlay && !['home', 'intro', 'round', 'decided', 'lobby'].includes(UI.overlay)) onAction('back');
     return;
   }
   if (t.dataset.act) { onAction(t.dataset.act); return; }
+  if (t.dataset.game) {                                  // a game picked on the first screen
+    setGame(t.dataset.game);
+    UI.overlay = 'intro'; overlayReturn = null;
+    if (G) { renderTop(); renderTable(); renderSheet(); renderHand(); }
+    renderOverlay();
+    return;
+  }
+  if (t.dataset.rules) { UI.rulesGame = t.dataset.rules; renderOverlay(); const b = document.querySelector('.overlay .box'); if (b) b.scrollTop = 0; return; }
   if (t.dataset.netscoring) { netSend({ t: 'settings', scoring: t.dataset.netscoring }); return; }
   if (t.dataset.netteams) { netSend({ t: 'settings', teams: t.dataset.netteams }); return; }
   if (t.dataset.netspeed) { netSend({ t: 'settings', speed: t.dataset.netspeed }); return; }
@@ -839,7 +1018,7 @@ document.addEventListener('submit', e => {
 });
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && UI.overlay && !['intro', 'round', 'decided', 'lobby'].includes(UI.overlay)) onAction('back');
+  if (e.key === 'Escape' && UI.overlay && !['home', 'intro', 'round', 'decided', 'lobby'].includes(UI.overlay)) onAction('back');
 });
 
 // =========================================================================
@@ -916,6 +1095,7 @@ function readOnlineName() {
 function openTable(code) {
   clearTimeout(timer);
   if (G && !NET.on) save();                   // keep the game against the bots for later
+  if (GAME !== '56') setGame('56');           // online tables play 56 (for now)
   Object.assign(NET, { on: true, code, msg: null, retry: 0, leaving: false, round: 0 });
   lsSet(ONLINE_KEY, JSON.stringify({ code }));
   UI.netErr = null; UI.netBusy = true;
@@ -965,11 +1145,7 @@ function leaveTable(tellServer = true) {
 }
 /** Back from a table: our own names, teams and the game against the bots. */
 function restoreLocal() {
-  try { const s = JSON.parse(localStorage.getItem(NAMES_KEY) || 'null'); NAMES = Array.isArray(s) && s.length === 6 ? s.map(cleanName) : DEFAULT_NAMES.slice(); } catch (e) { NAMES = DEFAULT_NAMES.slice(); }
-  try { const t = JSON.parse(localStorage.getItem(TEAMS_KEY) || 'null'); TEAMS = t && (t.black === 0 || t.black === 1) ? { drawn: !!t.drawn, black: t.black } : { drawn: false, black: 0 }; } catch (e) { TEAMS = { drawn: false, black: 0 }; }
-  applyTeams();
-  const s = loadSaved();
-  G = s && (s.mode === 'kitty' || !(s.score[0] >= TARGET || s.score[1] >= TARGET)) ? s : null;
+  setGame(GAME);
 }
 
 function onNetMessage(m) {
@@ -998,7 +1174,7 @@ function onNetMessage(m) {
   applyTeams();
   const g = m.game;
   g.R.played = new Set();
-  G = g;
+  useGame(g);                                  // also picks the game's rules (56 online for now)
   if (g.roundNo !== NET.round) { NET.round = g.roundNo; UI.sel = null; UI.bidPick = null; UI.ntAsk = false; UI.cotArm = null; }
   const R = g.R;
   const passing = ['lobby', 'friends', 'intro', 'decided', 'round', null];
@@ -1114,14 +1290,14 @@ function start(data) {
   document.getElementById('root').innerHTML = shellHTML();
   let saved = null;
   try { saved = data && data.save ? deserialize(data.save) : null; } catch (e) { saved = null; }
-  if (saved) { resume(saved); return; }          // hot update: carry straight on
-  saved = loadSaved();
-  if (saved && (saved.mode === 'kitty' || !(saved.score[0] >= TARGET || saved.score[1] >= TARGET))) G = saved;
-  UI.overlay = 'intro';
+  if (saved) { setGame(saved.game || '56'); resume(saved); return; }   // hot update: carry straight on
+  setGame(GAME);                                 // the last game played, with its saved match
+  UI.overlay = 'home';
   // A shared link (…/play/?room=KX7P) opens straight onto the join screen.
   serverURL();                                   // remember a ?server= test address before the address is tidied
   const room = new URLSearchParams(location.search).get('room');
   if (room && /^[A-Za-z0-9]{4}$/.test(room)) {
+    if (GAME !== '56') setGame('56');
     UI.joinCode = room.toUpperCase(); UI.overlay = 'friends'; overlayReturn = 'intro';
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
   }
@@ -1149,8 +1325,9 @@ function roundWaitHTML() {
     // Phone back button: close a panel first; at the table open the menu rather than quitting mid-game.
     App.addListener('backButton', () => {
       if (UI.overlay === 'decided') return;          // the early-finish reveal moves on by itself
-      if (UI.overlay && !['intro', 'round', 'decided', 'lobby'].includes(UI.overlay)) onAction('back');
-      else if (G && UI.overlay !== 'intro') onAction('menu');
+      if (UI.overlay && !['home', 'intro', 'round', 'decided', 'lobby'].includes(UI.overlay)) onAction('back');
+      else if (G && UI.overlay !== 'intro' && UI.overlay !== 'home') onAction('menu');
+      else if (UI.overlay === 'intro' && !NET.on) onAction('home');
       else App.exitApp();
     });
     App.addListener('pause', () => save());          // keep the game when the app goes to the background

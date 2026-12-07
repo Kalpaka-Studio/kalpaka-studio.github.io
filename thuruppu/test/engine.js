@@ -1,8 +1,9 @@
 'use strict';
 /* =========================================================================
    Thuruppu 56 — the rules engine: dealing, bidding, play, scoring, Kitty & Joker, and the bots.
+   Three games share it: 56 (6 players), 28 (4 players) and Thani Pidi (3 players); see VARIANTS.
    No screen code and no timers, so the same file runs on the phone (offline play) and on the
-   game server (online play). Seats are 0..5 counter-clockwise; team = seat % 2.
+   game server (online play). Seats are 0..n-1 counter-clockwise; in the team games team = seat % 2.
 
    How a host (the screen, or the server) drives it:
      - set the match with useGame(g) / newMatch(opts); call actions such as doBid, setTrump, reveal,
@@ -20,21 +21,45 @@
 const SUITS = ['S', 'H', 'C', 'D'];
 const SUIT_SYM = { S: '♠', H: '♥', D: '♦', C: '♣', NT: 'NT' };
 const SUIT_NAME = { S: 'Spades', H: 'Hearts', D: 'Diamonds', C: 'Clubs', NT: 'No Trump' };
-const RANKS = ['J', '9', 'A', '10', 'K', 'Q'];            // high → low
-const POWER = { J: 6, '9': 5, A: 4, '10': 3, K: 2, Q: 1 };
-const POINTS = { J: 3, '9': 2, A: 1, '10': 1, K: 0, Q: 0 };
-const BID_VALUES = [28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 42, 44, 46, 48, 52, 56];
-const THANI = 57;   // the special "win every trick alone" call, ranked above 56
+const POWER = { J: 8, '9': 7, A: 6, '10': 5, K: 4, Q: 3, '8': 2, '7': 1 };   // high → low
+const POINTS = { J: 3, '9': 2, A: 1, '10': 1, K: 0, Q: 0, '8': 0, '7': 0 };
+const THANI = 57;   // the special "win every trick alone" call, ranked above every bid
 const TARGET = 12;
-const team = p => p % 2;
-const nextSeat = p => (p + 1) % 6;
-const isRed = s => s === 'H' || s === 'D';
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
-// The 48-card deck: two identical 24-card sets.
-const CARDS = [];
-for (let copy = 0; copy < 2; copy++)
-  for (const s of SUITS)
-    for (const r of RANKS) CARDS.push({ id: CARDS.length, suit: s, rank: r });
+// The three games. Every hand is 8 cards and every round 8 tricks; the rest comes from here.
+//  n: players · copies × ranks: the deck · total: points in the pack · open: lowest (opening) bid
+//  r2: the second round's minimum, and where the higher scores start · tiers: bids worth 2, 3 and 4 game points
+//  solo: everyone for themselves (Thani Pidi: the bidder alone against the others) · dbl: kitty cards double from here
+const VARIANTS = {
+  '56': { id: '56', name: '56', n: 6, copies: 2, ranks: ['J', '9', 'A', '10', 'K', 'Q'], total: 56, open: 28, r2: 40,
+    tiers: [40, 48, 56], bids: [...range(28, 40), 42, 44, 46, 48, 52, 56], thani: true, cot: true, solo: false },
+  '28': { id: '28', name: '28', n: 4, copies: 1, ranks: ['J', '9', 'A', '10', 'K', 'Q', '8', '7'], total: 28, open: 14, r2: 20,
+    tiers: [20, 24, 28], bids: [...range(14, 20), 22, 24, 26, 28], thani: true, cot: true, solo: false },
+  'tp': { id: 'tp', name: 'Thani Pidi', n: 3, copies: 1, ranks: ['J', '9', 'A', '10', 'K', 'Q'], total: 28, open: 12, r2: 20,
+    tiers: null, bids: range(12, 28), thani: false, cot: false, solo: true, dbl: 20 },
+};
+let V = VARIANTS['56'];          // the game being played; set by newMatch / useGame
+let CARDS = [];                  // its deck; a card's id is its index here
+const DECKS = {};
+for (const k in VARIANTS) {
+  const v = VARIANTS[k], d = [];
+  for (let copy = 0; copy < v.copies; copy++)
+    for (const s of SUITS)
+      for (const r of v.ranks) d.push({ id: d.length, suit: s, rank: r });
+  DECKS[k] = d;
+}
+function setVariant(id) { V = VARIANTS[id] || VARIANTS['56']; CARDS = DECKS[V.id]; return V; }
+setVariant('56');
+const N = () => V.n;
+const seatList = () => range(0, V.n - 1);
+/**
+ * Team games: seats alternate, team = seat % 2. Thani Pidi: the round's bidder is side 0 and the other two
+ * play together as side 1 (before anyone bids, everyone counts as side 0).
+ */
+const team = p => V.solo ? (G && G.R && G.R.bidder >= 0 && p !== G.R.bidder ? 1 : 0) : p % 2;
+const nextSeat = p => (p + 1) % V.n;
+const isRed = s => s === 'H' || s === 'D';
 
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) {
@@ -50,22 +75,25 @@ function sortHand(h) {
 let G = null;            // the match being played (serialisable). The server swaps it per room with useGame().
 const Engine = { emit(type, data) { /* set by the host */ } };
 const emit = (type, data) => Engine.emit(type, data);
-function useGame(g) { G = g; return g; }
+function useGame(g) { G = g; if (g) setVariant(g.game); return g; }
 
 /** Seats played by bots. Offline: everyone but seat 0. Online: empty seats, and anyone who has dropped out. */
 const DEFAULT_BOTS = [false, true, true, true, true, true];
 const isBot = p => !!(G.bots || DEFAULT_BOTS)[p];
 
 /**
- * Start a match. opts: { dealer (random if left out), mode: 'twelve' | 'kitty', bots: [6 × boolean] }.
+ * Start a match. opts: { game: '56' | '28' | 'tp', dealer (random if left out), mode: 'twelve' | 'kitty',
+ * bots: [n × boolean] }. Thani Pidi is always played with kitty cards.
  */
 function newMatch(opts = {}) {
-  const d = Number.isInteger(opts.dealer) ? opts.dealer : Math.floor(Math.random() * 6);
-  const mode = opts.mode === 'kitty' ? 'kitty' : 'twelve';
-  G = { score: [0, 0], dealer: d, roundNo: 0, log: [], R: null, mode, bots: (opts.bots || DEFAULT_BOTS).slice() };
+  setVariant(opts.game);
+  const n = V.n;
+  const d = Number.isInteger(opts.dealer) && opts.dealer < n ? opts.dealer : Math.floor(Math.random() * n);
+  const mode = opts.mode === 'kitty' || V.solo ? 'kitty' : 'twelve';
+  G = { game: V.id, score: [0, 0], dealer: d, roundNo: 0, log: [], R: null, mode, bots: (opts.bots || DEFAULT_BOTS).slice(0, n) };
   if (mode === 'kitty') {
-    G.kitty = [7, 7];                       // index = team
-    G.joker = Array(6).fill(0);             // Jokers held by each seat
+    G.kitty = V.solo ? Array(n).fill(7) : [7, 7];   // index = team (Thani Pidi: each player)
+    G.joker = Array(n).fill(0);             // Jokers held by each seat
     G.jokerFresh = [false, false];          // team got its latest Joker last round
   }
   startRound();
@@ -73,14 +101,16 @@ function newMatch(opts = {}) {
 }
 // ---------- The Ace draw: who plays with whom ----------
 // Cards are dealt face-up one at a time round the table. Anyone who gets an Ace (any suit) joins the
-// Black team and is skipped from then on; once three players hold Aces, the other three are Red.
-// You stay at the bottom; your two team-mates take the alternate seats. The first Ace receiver deals first.
-function makeDraw() {
-  const drawDealer = Math.floor(Math.random() * 6);
+// Black team and is skipped from then on; once half the table holds Aces, the rest are Red.
+// You stay at the bottom; your team-mates take the alternate seats. The first Ace receiver deals first.
+function makeDraw(game) {
+  setVariant(game || (G && G.game));
+  const n = V.n, half = n / 2, all = seatList();
+  const drawDealer = Math.floor(Math.random() * n);
   const deck = shuffle(CARDS.slice());
   const seq = [], aces = [];
   let seat = drawDealer;
-  while (aces.length < 3) {
+  while (aces.length < half) {
     seat = nextSeat(seat);
     if (aces.includes(seat)) continue;
     const card = deck.pop();
@@ -88,9 +118,9 @@ function makeDraw() {
     if (card.rank === 'A') aces.push(seat);
   }
   const youBlack = aces.includes(0);
-  const mates = (youBlack ? aces : [0, 1, 2, 3, 4, 5].filter(s => !aces.includes(s))).filter(s => s !== 0).sort((a, b) => a - b);
-  const others = [0, 1, 2, 3, 4, 5].filter(s => s !== 0 && !mates.includes(s));
-  const order = [0, others[0], mates[0], others[1], mates[1], others[2]];   // old seat → new seat index
+  const mates = (youBlack ? aces : all.filter(s => !aces.includes(s))).filter(s => s !== 0).sort((a, b) => a - b);
+  const others = all.filter(s => s !== 0 && !mates.includes(s));
+  const order = all.map(i => i === 0 ? 0 : i % 2 ? others[(i - 1) / 2] : mates[i / 2 - 1]);   // old seat → new seat index
   return {
     drawDealer, seq, aces,
     order,                                  // order[newSeat] = the seat that moves there
@@ -101,18 +131,19 @@ function makeDraw() {
 
 function startRound() {
   G.roundNo++;
+  const n = V.n;
   const R = {
     deck: null, pile: [],
-    hands: [[], [], [], [], [], []],
+    hands: seatList().map(() => []),
     phase: 'bidding',
     high: 0, bidder: -1, passes: 0,
-    lastBid: Array(6).fill(null),
+    lastBid: Array(n).fill(null),
     turn: nextSeat(G.dealer),
     trump: { suit: null, revealed: false, indicator: null, revealedBy: -1 },
     plays: [], leader: nextSeat(G.dealer), trickNo: 0,
-    captured: [0, 0], tricksWon: Array(6).fill(0),
+    captured: [0, 0], tricksWon: Array(n).fill(0),
     mustPlayTrump: false, played: new Set(), busy: false, result: null, lastTrick: null,
-    voids: [[], [], [], [], [], []],   // suits each player has shown they are out of
+    voids: seatList().map(() => []),   // suits each player has shown they are out of
     notTrump: [],   // suits the whole table can rule out as thuruppu (seen the bidder lead or discard them)
   };
   G.R = R;
@@ -152,7 +183,7 @@ function cutDeck(deck) {
   return deck.slice(k).concat(deck.slice(0, k));
 }
 function prepareDeck() {
-  const pile = G.pile && G.pile.length === 48 ? G.pile.map(id => CARDS[id]) : null;
+  const pile = G.pile && G.pile.length === CARDS.length ? G.pile.map(id => CARDS[id]) : null;
   if (!pile) return { deck: shuffle(CARDS.slice()), kind: 'full' };    // new pack: first deal of a match
   const r = Math.random();                                             // mostly light, in no fixed pattern
   let d = pile, kind;
@@ -166,8 +197,8 @@ function prepareDeck() {
 /** Deal n cards to each player as one packet, starting right of the dealer. */
 function dealCards(n) {
   const R = G.R;
-  for (let i = 0; i < 6; i++) {
-    const p = (G.dealer + 1 + i) % 6;
+  for (let i = 0; i < V.n; i++) {
+    const p = (G.dealer + 1 + i) % V.n;
     for (let k = 0; k < n; k++) R.hands[p].push(R.deck.pop());
   }
   R.hands.forEach(sortHand);
@@ -187,15 +218,16 @@ const symHTML = s => s === 'NT' ? 'NT' : `<span class="sym ${isRed(s) ? 'red' : 
 const suitHTML = s => s === 'NT' ? '<b>No Trump</b>' : `${symHTML(s)} ${SUIT_NAME[s]}`;
 const cardName = c => `${c.rank}${SUIT_SYM[c.suit]}`;
 // ---------- Bidding ----------
-/** Bids seat p may make. Nobody may raise over their own team's standing bid. */
+/** Bids seat p may make. Nobody may make a small raise over their own team's standing bid. */
 function legalBids(p) {
   const R = G.R;
-  let min = R.phase === 'bidding2' ? 40 : 28;     // second round (8 cards) is for 40 and above
-  if (R.bidder >= 0 && team(R.bidder) === team(p)) min = 40;  // own team may only push it to 40+
-  const bids = BID_VALUES.filter(v => v > R.high && v >= min);
-  if (R.phase === 'bidding2' && R.high < THANI) bids.push(THANI);  // Thani: second round only, above anything
+  let min = R.phase === 'bidding2' ? V.r2 : V.open;     // second round (8 cards) is for 40 and above (28: 20+)
+  if (!V.solo && R.bidder >= 0 && team(R.bidder) === team(p)) min = V.r2;  // own team may only push it to 40+
+  const bids = V.bids.filter(v => v > R.high && v >= min);
+  if (V.thani && R.phase === 'bidding2' && R.high < THANI) bids.push(THANI);  // Thani: second round only, above anything
   return bids;
 }
+const topBid = () => V.bids[V.bids.length - 1];
 const isBidding = R => R.phase === 'bidding' || R.phase === 'bidding2';
 const bidLabel = v => v === THANI ? 'Thani' : String(v);
 
@@ -214,12 +246,12 @@ function doBid(p, v) {
   }
 
   if (R.phase === 'bidding') {
-    if (R.high > 0 && (R.passes >= 5 || R.high === 56)) {
+    if (R.high > 0 && (R.passes >= V.n - 1 || R.high === topBid())) {
       R.phase = 'trump'; R.turn = R.bidder;
       log(`Highest bidder: ${pn(R.bidder)} at <b>${R.high}</b>.`);
       return;
     }
-  } else if (R.high === THANI || R.passes >= (R.raised2 ? 5 : 6)) {
+  } else if (R.high === THANI || (!V.thani && R.high === topBid() && R.raised2) || R.passes >= (R.raised2 ? V.n - 1 : V.n)) {
     endSecondRound();
     return;
   }
@@ -230,10 +262,11 @@ function doBid(p, v) {
 function startSecondRound() {
   const R = G.R;
   R.phase = 'bidding2'; R.turn = nextSeat(G.dealer); R.passes = 0; R.raised2 = false;
-  R.lastBid = Array(6).fill(null);
-  log(R.high >= 56
-    ? 'Second round: call <b>Thani</b> or pass.'
-    : `Second round: raise to <b>${Math.max(40, legalBids(1 - team(R.bidder))[0] || 40)}</b> or more, call Thani, or pass.`);
+  R.lastBid = Array(V.n).fill(null);
+  const first = V.bids.find(v => v > R.high && v >= V.r2);
+  log(!first
+    ? (V.thani ? 'Second round: call <b>Thani</b> or pass.' : 'Second round: the bid is already at the top.')
+    : `Second round: raise to <b>${first}</b> or more${V.thani ? ', call Thani,' : ''} or pass.`);
 }
 
 function endSecondRound() {
@@ -245,7 +278,7 @@ function endSecondRound() {
     R.trump = { suit: 'NT', revealed: true, indicator: null, revealedBy: -1 };
     R.notTrump = [];
     R.leader = R.bidder; R.phase = 'play'; R.turn = R.bidder;
-    log(`<b>Thani!</b> ${pn(R.bidder)} must win all 8 tricks alone. No thuruppu; partners sit out.`);
+    log(`<b>Thani!</b> ${pn(R.bidder)} must win all 8 tricks alone. No thuruppu; ${V.n === 4 ? 'partner sits' : 'partners sit'} out.`);
   } else if (R.raised2) {
     // The new highest bidder chooses the thuruppu afresh; the old face-down card simply goes back into play.
     R.trump = { suit: null, revealed: false, indicator: null, revealedBy: -1 };
@@ -279,7 +312,10 @@ function setTrump(p, choice) {
   } else {
     dealCards(4);
     log('Four more cards each.');
-    startSecondRound();                  // always: even over 56, someone may call Thani
+    if (!V.thani && R.high === topBid()) {   // nobody can go higher: straight to play
+      R.round2Done = true; R.phase = 'play'; R.turn = R.leader;
+      log(`${pn(R.leader)} ${pv(R.leader, 'leads', 'lead')}.`);
+    } else startSecondRound();           // always in 56 and 28: even at the top bid, someone may call Thani
   }
 }
 
@@ -364,7 +400,7 @@ function playCard(p, id) {
     emit('flash', { suit: R.trump.suit });
   }
   // Public deductions: failing to follow shows a void; a revealer who can't play thuruppu has none.
-  if (!R.voids) R.voids = [[], [], [], [], [], []];
+  if (!R.voids) R.voids = seatList().map(() => []);
   const noteVoid = s => { if (!R.voids[p].includes(s)) R.voids[p].push(s); };
   const heldBack = p === R.bidder && !R.trump.revealed && R.hands[p].some(x => x.id === R.trump.indicator && x.suit === R.plays[0]?.card.suit);
   if (R.plays.length && c.suit !== R.plays[0].card.suit && !heldBack) noteVoid(R.plays[0].card.suit);
@@ -386,32 +422,33 @@ function playCard(p, id) {
   }
 }
 
-// ---------- COT: the bidding team claims every one of the 56 points ----------
-// Only on a bid under 40, by any member of the bidding team on their turn, before the 7th trick,
+// ---------- COT: the bidding team claims every point in the pack ----------
+// Only on a bid under 40 (28: under 20), by any member of the bidding team on their turn, before the 7th trick,
 // and only while the other side has taken nothing. Made: +2 instead of +1. Failed: +3 to the others.
+// Not in Thani Pidi.
 function canCallCot(p) {
   const R = G.R;
-  return R.phase === 'play' && !R.busy && R.turn === p && !R.cot && !R.thani && R.high < 40
+  return V.cot && R.phase === 'play' && !R.busy && R.turn === p && !R.cot && !R.thani && R.high < V.r2
     && team(p) === team(R.bidder) && R.trickNo < 6 && R.captured[1 - team(R.bidder)] === 0;
 }
 /** p's team has made its bid, the other side is on 0 and COT can still be called: worth a nudge. */
 function cotHint(p) {
   const R = G.R, t = team(p);
-  return R.phase === 'play' && !R.cot && !R.thani && R.high < 40 && team(R.bidder) === t
+  return V.cot && R.phase === 'play' && !R.cot && !R.thani && R.high < V.r2 && team(R.bidder) === t
     && R.trickNo < 6 && R.captured[1 - t] === 0 && R.captured[t] >= R.high;
 }
 function callCot(p) {
   const R = G.R;
   if (!canCallCot(p)) return false;
   R.cot = { by: p, trick: R.trickNo + 1 };
-  log(`${pn(p)} ${pv(p, 'calls', 'call')} <b>COT</b>: ${tn(team(p))} will take all 56 points!`);
+  log(`${pn(p)} ${pv(p, 'calls', 'call')} <b>COT</b>: ${tn(team(p))} will take all ${V.total} points!`);
   emit('flash', { label: 'Called', big: 'COT' });
   return true;
 }
 
 // In a Thani round the bidder's partners sit out: tricks are the bidder plus the three opponents.
 const sitsOut = q => !!(G.R.thani && q !== G.R.bidder && team(q) === team(G.R.bidder));
-const trickSize = () => G.R.thani ? 4 : 6;
+const trickSize = () => G.R.thani ? V.n / 2 + 1 : V.n;
 function nextPlayer(p) {
   let q = nextSeat(p);
   while (sitsOut(q)) q = nextSeat(q);
@@ -449,10 +486,10 @@ function finishTrick(R) {
 function decidedResult(R) {
   if (R.thani) return null;                         // Thani ends on its own (any lost trick, or all 8 won)
   const bt = team(R.bidder), got = R.captured[bt], opp = R.captured[1 - bt];
-  const left = 56 - got - opp;
+  const left = V.total - got - opp;
   if (R.cot) return opp === 0 && left === 0 ? 'made' : null;
   if (got + left < R.high) return 'set';
-  if (got >= R.high && !(R.high < 40 && opp === 0 && R.trickNo < 6)) return 'made';
+  if (got >= R.high && !(V.cot && R.high < V.r2 && opp === 0 && R.trickNo < 6)) return 'made';
   return null;
 }
 
@@ -470,27 +507,66 @@ function finishEarly(R, kind) {
 function endRound() {
   const R = G.R;
   const bt = team(R.bidder), got = R.captured[bt], bid = R.high;
-  const made = R.thani ? R.tricksWon[R.bidder] === 8 : R.cot ? got === 56 : got >= bid;
+  const made = R.thani ? R.tricksWon[R.bidder] === 8 : R.cot ? got === V.total : got >= bid;
   let gain, to;
-  if (R.cot) { gain = made ? 2 : 3; to = made ? bt : 1 - bt; }                         // COT: all 56 or bust
-  else if (made) { gain = bid >= 56 ? 4 : bid >= 48 ? 3 : bid >= 40 ? 2 : 1; to = bt; }   // Thani scores like 56
-  else { gain = bid >= 56 ? 5 : bid >= 48 ? 4 : bid >= 40 ? 3 : 2; to = 1 - bt; }
-  G.score[to] += gain;
+  if (V.solo) { gain = bid >= V.dbl ? 2 : 1; to = made ? 0 : 1; }                      // kitty cards from / to each other player
+  else {
+    const [t2, t3, t4] = V.tiers;
+    if (R.cot) { gain = made ? 2 : 3; to = made ? bt : 1 - bt; }                        // COT: every point or bust
+    else if (made) { gain = bid >= t4 ? 4 : bid >= t3 ? 3 : bid >= t2 ? 2 : 1; to = bt; }  // Thani scores like the top bid
+    else { gain = bid >= t4 ? 5 : bid >= t3 ? 4 : bid >= t2 ? 3 : 2; to = 1 - bt; }
+    G.score[to] += gain;
+  }
   R.phase = 'roundEnd';
   R.result = { made, gain, to, got, bid, bt, thani: !!R.thani, cot: R.cot || null };
   // Gather the rest (sitting-out partners, or an early Thani finish) so the next pack is complete.
-  for (let q = 0; q < 6; q++) R.pile.push(...R.hands[q].map(c => c.id));
-  G.pile = R.pile.length === 48 ? R.pile.slice() : null;   // the next dealer shuffles this pile
-  log(R.thani
+  for (let q = 0; q < V.n; q++) R.pile.push(...R.hands[q].map(c => c.id));
+  G.pile = R.pile.length === CARDS.length ? R.pile.slice() : null;   // the next dealer shuffles this pile
+  if (V.solo) log(made ? `${pn(R.bidder)} ${pv(R.bidder, 'makes', 'make')} ${bid} with ${got}.`
+                       : `${pn(R.bidder)} ${pv(R.bidder, 'goes', 'go')} set (${got}/${bid}).`);
+  else log(R.thani
     ? (made ? `${pn(R.bidder)} ${pv(R.bidder, 'wins', 'win')} the Thani: <b>+${gain}</b> ${tn(bt)}.`
             : `Thani lost: ${tn(to)} <b>+${gain}</b>.`)
     : R.cot
-    ? (made ? `COT made, all 56 points: ${tn(bt)} <b>+${gain}</b>.` : `COT failed: ${tn(to)} <b>+${gain}</b>.`)
+    ? (made ? `COT made, all ${V.total} points: ${tn(bt)} <b>+${gain}</b>.` : `COT failed: ${tn(to)} <b>+${gain}</b>.`)
     : made
     ? `${tn(bt)} made ${bid} with ${got}: <b>+${gain}</b>.`
     : `${tn(bt)} went set (${got}/${bid}): ${tn(to)} <b>+${gain}</b>.`);
-  if (isKitty()) settleKitty(R);
+  if (isKitty()) (V.solo ? settleSolo : settleKitty)(R);
   emit('roundEnd', R.result);
+}
+
+// ---------- Thani Pidi kitty ----------
+// Everyone starts with 7. Bidder makes it: each of the other two gives the bidder 1 card (2 for a bid of 20+).
+// Bidder fails: the bidder gives each of them 1 (or 2). A player who can't pay in full gets a Joker and
+// everyone goes back to 7. A bidder who makes their bid removes one of their own Jokers.
+function settleSolo(R) {
+  const r = R.result, b = R.bidder, k = r.gain;
+  const others = seatList().filter(s => s !== b);
+  const pays = r.made ? others.map(s => ({ from: s, to: b })) : others.map(s => ({ from: b, to: s }));
+  const short = [];
+  for (const x of pays) {
+    const paid = Math.min(k, G.kitty[x.from]);
+    if (paid < k && !short.includes(x.from)) short.push(x.from);
+    G.kitty[x.from] -= paid; G.kitty[x.to] += paid; x.paid = paid;
+  }
+  r.kitty = { pays, each: k, after: G.kitty.slice() };
+  log(`${r.made ? `${others.map(pn).join(' and ')} each pay ${pn(b)}` : `${pn(b)} ${pv(b, 'pays', 'pay')} ${others.map(pn).join(' and ')}`} ${k === 1 ? '1 kitty card' : `${k} kitty cards`}${r.made ? '' : ' each'} <span class="muted">(${seatList().map(s => `${pn(s)} ${G.kitty[s]}`).join(' · ')})</span>.`);
+
+  r.jokerOff = [];
+  if (r.made && G.joker[b] > 0) {
+    G.joker[b]--; r.jokerOff = [b];
+    log(`🃏 ${pn(b)} ${pv(b, 'removes', 'remove')} a Joker.`);
+  }
+  r.jokerTo = null; r.jokerSeats = short;
+  if (short.length) {
+    short.forEach(s => G.joker[s]++);
+    G.kitty = Array(V.n).fill(7);
+    r.jokerTo = 1;                                    // marker: a Joker was given (see jokerSeats)
+    log(`🃏 <b>${short.map(pn).join(' and ')} couldn't pay in full and ${short.length > 1 ? 'get a Joker each' : pv(short[0], 'gets a Joker', 'get a Joker')}!</b> Everyone back to 7 kitty cards.`);
+  }
+  if (short.length || r.jokerOff.length) emit('flash', { label: short.length ? 'Joker for' : 'Joker removed',
+    big: short.length ? `${short.map(pn).join(', ')} 🃏` : '🃏' });
 }
 
 // ---------- Kitty & Joker scoring ----------
@@ -509,7 +585,7 @@ function settleKitty(R) {
   log(`${tn(loser)} ${paid === 1 ? 'pays 1 kitty card' : `pays ${paid} kitty cards`} <span class="muted">(${tsy(0)} ${G.kitty[0]} · ${tsy(1)} ${G.kitty[1]})</span>.`);
 
   // 1. Removing Jokers: the bidding team won the bidding and made it.
-  const seatsOf = t => [0, 1, 2, 3, 4, 5].filter(s => team(s) === t);
+  const seatsOf = t => seatList().filter(s => team(s) === t);
   r.jokerOff = [];
   if (r.made && seatsOf(bt).some(s => G.joker[s] > 0)) {
     const off = G.jokerFresh[bt] ? seatsOf(bt).filter(s => G.joker[s] > 0) : (G.joker[R.bidder] > 0 ? [R.bidder] : []);
@@ -540,7 +616,7 @@ const matchOver = () => !isKitty() && (G.score[0] >= TARGET || G.score[1] >= TAR
 /** Next deal; after a won First to 12 match, a fresh match with the same seats and scoring. */
 function nextRound() {
   if (G.R && G.R.phase !== 'roundEnd') return;
-  if (matchOver()) { newMatch({ mode: G.mode, bots: G.bots }); return; }
+  if (matchOver()) { newMatch({ game: G.game, mode: G.mode, bots: G.bots }); return; }
   G.dealer = nextSeat(G.dealer);
   startRound();
 }
@@ -549,7 +625,7 @@ function nextRound() {
 //  AI
 // =========================================================================
 function suitStrength(hand, s) {
-  const W = { J: 5, '9': 3, A: 1.5, '10': 1, K: 0.5, Q: 0.5 };
+  const W = { J: 5, '9': 3, A: 1.5, '10': 1, K: 0.5, Q: 0.5, '8': 0.3, '7': 0.3 };
   const cs = hand.filter(c => c.suit === s);
   return cs.reduce((t, c) => t + W[c.rank], 0) + cs.length * 1.5;
 }
@@ -562,15 +638,18 @@ function bestSuit(hand) {
   return { suit: best, value: bv };
 }
 
+// How far a bot will bid for a hand of a given strength: [first round base, per strength, second round base, per strength].
+const BOT_BID = { '56': [23, 0.9, 16.5, 1.1], '28': [12, 0.5, 8.6, 0.6], 'tp': [9.3, 0.4, 6.5, 0.5] };
 function aiBid(p) {
   const R = G.R, hand = R.hands[p];
   const { suit, value } = bestSuit(hand);
   const side = hand.filter(c => c.suit !== suit)
     .reduce((t, c) => t + (c.rank === 'J' ? 2 : c.rank === '9' ? 0.5 : 0), 0);
   const noise = Math.random() * 2 - 1;
+  const [a1, b1, a2, b2] = BOT_BID[V.id];
   const max = R.phase === 'bidding2'
-    ? Math.floor(16.5 + (value + side) * 1.1 + noise)   // 8 cards: only very strong hands reach 40
-    : Math.floor(23 + (value + side) * 0.9 + noise);
+    ? Math.floor(a2 + (value + side) * b2 + noise)      // 8 cards: only very strong hands reach 40 (28: 20)
+    : Math.floor(a1 + (value + side) * b1 + noise);
   const all = legalBids(p);
   if (all.includes(THANI) && (sureThani(hand) || thaniOdds(hand) >= THANI_NERVE)) return THANI;
   const options = all.filter(v => v !== THANI);
@@ -601,9 +680,10 @@ function thaniOdds(hand, samples = 240) {
   const mine = new Set(hand.map(c => c.id));
   const unknown = CARDS.filter(c => !mine.has(c.id));
   let wins = 0;
+  const opps = V.n / 2;                                            // 56: three opponents, 28: two
   for (let s = 0; s < samples; s++) {
     const u = shuffle(unknown.slice());
-    if (simThani(hand.slice(), [u.slice(0, 8), u.slice(8, 16), u.slice(16, 24)])) wins++;
+    if (simThani(hand.slice(), range(0, opps - 1).map(i => u.slice(i * 8, i * 8 + 8)))) wins++;
   }
   return wins / samples;
 }
@@ -675,7 +755,7 @@ function pHolds(q, k, s, p) {
   if (k <= 0 || isVoidKnown(q, s)) return 0;
   const R = G.R;
   let N = 0;
-  for (let x = 0; x < 6; x++) if (x !== p && !sitsOut(x) && !isVoidKnown(x, s)) N += R.hands[x].length;
+  for (let x = 0; x < V.n; x++) if (x !== p && !sitsOut(x) && !isVoidKnown(x, s)) N += R.hands[x].length;
   const n = R.hands[q].length;
   if (!N || !n) return 0;
   return 1 - Math.pow(1 - Math.min(1, n / N), k);
@@ -883,8 +963,8 @@ function aiPickCard(p, cards) {
   const blindDiscard = !R.trump.revealed && !kt && cards[0].suit !== led;
   const feedCard = generous => {
     const w = blindDiscard || !generous
-      ? { '10': 1.6, A: 1.5, '9': 0.3, J: 0.2, K: 0.1, Q: 0 }
-      : { '9': 2, '10': 1.6, A: 1.5, J: R.trickNo >= 6 ? 3 : 0.4, K: 0.1, Q: 0 };
+      ? { '10': 1.6, A: 1.5, '9': 0.3, J: 0.2, K: 0.1, Q: 0, '8': -0.1, '7': -0.2 }
+      : { '9': 2, '10': 1.6, A: 1.5, J: R.trickNo >= 6 ? 3 : 0.4, K: 0.1, Q: 0, '8': -0.1, '7': -0.2 };
     const pool = cards.filter(c => !isT(c));
     return pool.length ? pool.sort((a, b) => w[b.rank] - w[a.rank])[0] : lowest();
   };
@@ -946,7 +1026,7 @@ function aiLead(p, cards, kt, isT) {
 // ---------- What one player may see (online play) ----------
 // The table turned so that seat `me` is seat 0 (and so their team is team 0), with everyone else's
 // cards hidden. The screen code then draws it exactly as it draws an offline game.
-const rotSeat = (p, me) => (typeof p === 'number' && p >= 0) ? (p - me + 6) % 6 : p;
+const rotSeat = (p, me) => (typeof p === 'number' && p >= 0) ? (p - me + V.n) % V.n : p;
 const rotTeam = (t, me) => (typeof t === 'number' && t >= 0) ? t ^ (me % 2) : t;
 /** Turn the seat and team numbers inside log tokens for seat `me`. */
 function rotTokens(s, me) {
@@ -957,7 +1037,7 @@ function rotTokens(s, me) {
 function viewFor(me) {
   const R = G.R;
   const rs = p => rotSeat(p, me), rt = t => rotTeam(t, me);
-  const seatArr = a => a && [0, 1, 2, 3, 4, 5].map(i => a[(i + me) % 6]);
+  const seatArr = a => a && seatList().map(i => a[(i + me) % V.n]);
   const teamArr = a => a && (me % 2 ? [a[1], a[0]] : a.slice());
   const plays = list => list.map(x => ({ p: rs(x.p), card: x.card, trumpPlay: x.trumpPlay }));
   const open = R.phase === 'roundEnd' || (R.busy && R.decided);          // cards are shown face-up
@@ -1003,7 +1083,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     Engine, useGame, game: () => G, newMatch, nextRound, nextStep, makeDraw, isBot,
     doBid, setTrump, reveal, playCard, callCot, legal, legalBids, canCallCot, cotHint,
-    matchOver, isKitty, serialize, deserialize, team, CARDS, THANI, TARGET,
+    matchOver, isKitty, serialize, deserialize, team, cards: () => CARDS, THANI, TARGET, VARIANTS, setVariant, variant: () => V,
     viewFor, rotTokens, rotSeat, rotTeam, aiBid, aiTrump, aiPickCard, isBidding,
   };
 }
