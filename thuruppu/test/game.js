@@ -59,7 +59,7 @@ applyTeams();
 // The one version for the web link and the Android/iOS app (shown in the menu).
 // android/app/build.gradle reads `name` and `build` from this line, so keep its shape.
 // Bump `build` on every publish; bump `name` for each release (1.0.2 -> 1.0.3 for fixes, 1.1.0 for features).
-const APP_VERSION = { name: '1.5.0', build: 17, date: '8 Dec 2026', note: 'New games: 28 for four players and Thani Pidi for three' };
+const APP_VERSION = { name: '1.5.1', build: 18, date: '8 Dec 2026', note: 'Thani Pidi: everyone starts with 5 kitty cards' };
 // How long each automatic step waits (ms). The online server uses the same multipliers (SPEED_X there).
 const SPEEDS = {
   slow: { bot: 1500, trick: 2500, botCard: 1100, decided: 3400 },
@@ -589,7 +589,7 @@ function introHTML() {
       <li><b>3 · 2 · 1 · 1</b><span>points for J, 9, A, 10 (${v.total} in all)</span></li>
       ${id === 'tp'
         ? `<li><b>${v.open}+</b><span>opening bid; ${v.dbl} and up doubles the kitty cards</span></li>
-           <li><b>7 each</b><span>kitty cards; can&rsquo;t pay and you get a Joker</span></li>`
+           <li><b>${VARIANTS.tp.kitty} each</b><span>kitty cards; can&rsquo;t pay and you get a Joker</span></li>`
         : `<li><b>Thuruppu</b><span>the bid winner's hidden trump</span></li>
            ${scoring === 'kitty'
              ? '<li><b>7 · 7</b><span>kitty cards; can&rsquo;t pay and your team gets a Joker</span></li>'
@@ -734,7 +734,7 @@ function soloRoundHTML() {
       <div><dt>Thuruppu</dt><dd>${suitHTML(R.trump.suit)}${R.trump.revealed ? '' : ' <span class="muted">(never revealed)</span>'}</dd></div>
       <div><dt>Kitty</dt><dd>${pay}</dd></div>
       ${r.jokerOff && r.jokerOff.length ? `<div><dt>Joker removed</dt><dd>🃏 ${r.jokerOff.map(who).join(', ')}</dd></div>` : ''}
-      ${r.jokerSeats && r.jokerSeats.length ? `<div><dt>Joker!</dt><dd class="bad">🃏 ${r.jokerSeats.map(who).join(' and ')} couldn't pay; everyone back to 7</dd></div>` : ''}
+      ${r.jokerSeats && r.jokerSeats.length ? `<div><dt>Joker!</dt><dd class="bad">🃏 ${r.jokerSeats.map(who).join(' and ')} couldn't pay; everyone back to ${VARIANTS.tp.kitty}</dd></div>` : ''}
       <div><dt>Kitty now</dt><dd>${seatList().map(s => `${who(s)} <b>${G.kitty[s]}</b>`).join(' · ')}</dd></div>
       <div><dt>Jokers now</dt><dd>${G.joker.some(j => j > 0)
         ? seatList().filter(s => G.joker[s] > 0).map(s => `${who(s)}${G.joker[s] > 1 ? ' ×' + G.joker[s] : ''}`).join(', ')
@@ -813,7 +813,7 @@ function rulesTPHTML() {
   <h3>Play</h3>
   <p>The highest bidder sets a hidden thuruppu exactly as in 56 and plays against the other two, who play together for that round. The bidder needs at least their bid in points from the tricks they take.</p>
   <h3>Kitty and Joker</h3>
-  <p>Everyone starts with <b>7</b> kitty cards. If the bidder makes it, each of the other two gives the bidder 1 card. If the bidder fails, the bidder gives 1 card to each of the other two. A bid of <b>20 or more doubles</b> it: 2 cards each. You can play on with 0 cards. A player who has to pay and <b>can't pay in full</b> gets a <b>Joker</b>, and everyone goes back to 7 cards. A bidder who makes their bid removes one of their own Jokers. The game has no end: play as long as you like.</p>`;
+  <p>Everyone starts with <b>${VARIANTS.tp.kitty}</b> kitty cards. If the bidder makes it, each of the other two gives the bidder 1 card. If the bidder fails, the bidder gives 1 card to each of the other two. A bid of <b>20 or more doubles</b> it: 2 cards each. You can play on with 0 cards. A player who has to pay and <b>can't pay in full</b> gets a <b>Joker</b>, and everyone goes back to ${VARIANTS.tp.kitty} cards. A bidder who makes their bid removes one of their own Jokers. The game has no end: play as long as you like.</p>`;
 }
 
 function rules56HTML() {

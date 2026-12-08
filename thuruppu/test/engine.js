@@ -37,7 +37,7 @@ const VARIANTS = {
   '28': { id: '28', name: '28', n: 4, copies: 1, ranks: ['J', '9', 'A', '10', 'K', 'Q', '8', '7'], total: 28, open: 14, r2: 20,
     tiers: [20, 24, 28], bids: [...range(14, 20), 22, 24, 26, 28], thani: true, cot: true, solo: false },
   'tp': { id: 'tp', name: 'Thani Pidi', n: 3, copies: 1, ranks: ['J', '9', 'A', '10', 'K', 'Q'], total: 28, open: 12, r2: 20,
-    tiers: null, bids: range(12, 28), thani: false, cot: false, solo: true, dbl: 20 },
+    tiers: null, bids: range(12, 28), thani: false, cot: false, solo: true, dbl: 20, kitty: 5 },
 };
 let V = VARIANTS['56'];          // the game being played; set by newMatch / useGame
 let CARDS = [];                  // its deck; a card's id is its index here
@@ -92,7 +92,7 @@ function newMatch(opts = {}) {
   const mode = opts.mode === 'kitty' || V.solo ? 'kitty' : 'twelve';
   G = { game: V.id, score: [0, 0], dealer: d, roundNo: 0, log: [], R: null, mode, bots: (opts.bots || DEFAULT_BOTS).slice(0, n) };
   if (mode === 'kitty') {
-    G.kitty = V.solo ? Array(n).fill(7) : [7, 7];   // index = team (Thani Pidi: each player)
+    G.kitty = V.solo ? Array(n).fill(V.kitty) : [7, 7];   // index = team (Thani Pidi: each player)
     G.joker = Array(n).fill(0);             // Jokers held by each seat
     G.jokerFresh = [false, false];          // team got its latest Joker last round
   }
@@ -537,9 +537,9 @@ function endRound() {
 }
 
 // ---------- Thani Pidi kitty ----------
-// Everyone starts with 7. Bidder makes it: each of the other two gives the bidder 1 card (2 for a bid of 20+).
+// Everyone starts with 5 (V.kitty). Bidder makes it: each of the other two gives the bidder 1 card (2 for a bid of 20+).
 // Bidder fails: the bidder gives each of them 1 (or 2). A player who can't pay in full gets a Joker and
-// everyone goes back to 7. A bidder who makes their bid removes one of their own Jokers.
+// everyone goes back to 5. A bidder who makes their bid removes one of their own Jokers.
 function settleSolo(R) {
   const r = R.result, b = R.bidder, k = r.gain;
   const others = seatList().filter(s => s !== b);
@@ -561,9 +561,9 @@ function settleSolo(R) {
   r.jokerTo = null; r.jokerSeats = short;
   if (short.length) {
     short.forEach(s => G.joker[s]++);
-    G.kitty = Array(V.n).fill(7);
+    G.kitty = Array(V.n).fill(V.kitty);
     r.jokerTo = 1;                                    // marker: a Joker was given (see jokerSeats)
-    log(`🃏 <b>${short.map(pn).join(' and ')} couldn't pay in full and ${short.length > 1 ? 'get a Joker each' : pv(short[0], 'gets a Joker', 'get a Joker')}!</b> Everyone back to 7 kitty cards.`);
+    log(`🃏 <b>${short.map(pn).join(' and ')} couldn't pay in full and ${short.length > 1 ? 'get a Joker each' : pv(short[0], 'gets a Joker', 'get a Joker')}!</b> Everyone back to ${V.kitty} kitty cards.`);
   }
   if (short.length || r.jokerOff.length) emit('flash', { label: short.length ? 'Joker for' : 'Joker removed',
     big: short.length ? `${short.map(pn).join(', ')} 🃏` : '🃏' });
