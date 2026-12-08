@@ -59,7 +59,7 @@ applyTeams();
 // The one version for the web link and the Android/iOS app (shown in the menu).
 // android/app/build.gradle reads `name` and `build` from this line, so keep its shape.
 // Bump `build` on every publish; bump `name` for each release (1.0.2 -> 1.0.3 for fixes, 1.1.0 for features).
-const APP_VERSION = { name: '1.5.1', build: 18, date: '8 Dec 2026', note: 'Thani Pidi: everyone starts with 5 kitty cards' };
+const APP_VERSION = { name: '1.5.2', build: 19, date: '8 Dec 2026', note: 'Quick reactions at online tables' };
 // How long each automatic step waits (ms). The online server uses the same multipliers (SPEED_X there).
 const SPEEDS = {
   slow: { bot: 1500, trick: 2500, botCard: 1100, decided: 3400 },
@@ -261,6 +261,8 @@ function shellHTML() {
         <div class="rim"></div><div class="felt"></div>
         <div id="seats" class="seats"></div>
         <div id="flash" class="flash" aria-live="polite"></div>
+        <div id="reacts" class="reacts" aria-live="polite"></div>
+        <button class="saybtn" id="sayBtn" data-act="say" aria-label="Quick reactions" hidden>💬</button>
       </div>
     </section>
     <section class="sheet" id="sheet" aria-live="polite"></section>
@@ -373,6 +375,7 @@ function renderTable() {
       : `<div class="cb-num dim">${v.open}</div><div class="cb-who muted">opening bid</div>`}</div>`;
   }
   $('#seats').innerHTML = html;
+  $('#sayBtn').hidden = !(NET.on && NET.msg && NET.msg.phase === 'playing');
 }
 
 function renderSheet() { renderSheetBase(); netSheetExtras(); }
@@ -542,6 +545,7 @@ function renderOverlay() {
       <p>The current match and its score will be lost.</p>
       <div class="row end"><button class="btn" data-act="back">Keep playing</button><button class="btn primary" data-act="new">New match</button></div></div>`;
   else if (kind === 'round') o.innerHTML = roundHTML();
+  else if (kind === 'say') o.innerHTML = sayHTML();
 }
 
 // The first screen: pick a game. Then the game's own screen (introHTML) with its match and settings.
@@ -933,6 +937,12 @@ function onAction(act) {
     case 'leaveTable': leaveTable(); return;
     case 'askLeave': UI.overlay = 'confirmLeave'; renderOverlay(); return;
     case 'imback': netSend({ t: 'back' }); return;
+    case 'say': if (NET.on) openOverlay('say'); return;
+    case 'toggleReacts':
+      reactsOff = !reactsOff;
+      try { localStorage.setItem(REACTS_KEY, reactsOff ? 'off' : 'on'); } catch (e) { /* ignore */ }
+      if (reactsOff) $('#reacts').innerHTML = '';
+      renderOverlay(); return;
   }
   if (!R) return;
   switch (act) {
@@ -985,6 +995,7 @@ document.addEventListener('click', e => {
   if (t.dataset.netscoring) { netSend({ t: 'settings', scoring: t.dataset.netscoring }); return; }
   if (t.dataset.netteams) { netSend({ t: 'settings', teams: t.dataset.netteams }); return; }
   if (t.dataset.netspeed) { netSend({ t: 'settings', speed: t.dataset.netspeed }); return; }
+  if (t.dataset.say) { netSend({ t: 'say', id: t.dataset.say }); onAction('back'); return; }
   if (t.dataset.seat != null && NET.on) { netSend({ t: 'seat', seat: +t.dataset.seat }); return; }
   if (t.dataset.speed) {
     speed = t.dataset.speed;
@@ -1150,6 +1161,7 @@ function restoreLocal() {
 
 function onNetMessage(m) {
   if (m.t === 'pong') return;
+  if (m.t === 'say') { showReaction(m.seat, m.id); return; }
   if (m.t === 'flash') { if (m.suit) flash(m.suit); else flashText(fmt(m.label || ''), fmt(m.big || '')); return; }
   if (m.t === 'error') {
     if (['noroom', 'full', 'replaced', 'badhello'].includes(m.code)) {
@@ -1272,6 +1284,35 @@ function tickTimer() {
 }
 setInterval(tickTimer, 1000);
 
+// ---------- Quick reactions (online) ----------
+// Ready-made phrases only (REACTIONS in engine.js), and the server shows each one to the whole table,
+// so nothing can be passed privately to a partner. Each player can hide the others' reactions.
+const REACTS_KEY = 'thuruppu56.reactions';
+let reactsOff = (() => { try { return localStorage.getItem(REACTS_KEY) === 'off'; } catch (e) { return false; } })();
+const reactTimers = {};
+function sayHTML() {
+  const ids = Object.keys(REACTIONS);
+  const words = ids.filter(id => /[a-z]/i.test(REACTIONS[id])), faces = ids.filter(id => !/[a-z]/i.test(REACTIONS[id]));
+  return `<div class="box say"><h2>Quick reaction</h2>
+    <p class="muted small">Everyone at the table sees it.</p>
+    <div class="saygrid">${words.map(id => `<button class="btn" data-say="${id}">${REACTIONS[id]}</button>`).join('')}</div>
+    <div class="sayfaces">${faces.map(id => `<button class="btn" data-say="${id}" aria-label="${id}">${REACTIONS[id]}</button>`).join('')}</div>
+    <div class="row end"><button class="btn ghost" data-act="back">Close</button></div></div>`;
+}
+/** Shows a reaction beside the seat of whoever sent it, for a few seconds. `seat` is the table seat. */
+function showReaction(seat, id) {
+  if (!NET.on || !NET.msg || !REACTIONS[id] || !Number.isInteger(seat)) return;
+  const p = (seat - NET.msg.you + 6) % 6;                     // the table as seen from our seat
+  if (reactsOff && p !== 0) return;                          // your own always shows, so you see it went
+  const box = $('#reacts');
+  if (!box) return;
+  const old = box.querySelector(`.react.p${p}`);
+  if (old) old.remove();
+  clearTimeout(reactTimers[p]);
+  box.insertAdjacentHTML('beforeend', `<div class="react p${p}${/[a-z]/i.test(REACTIONS[id]) ? '' : ' face'}">${REACTIONS[id]}</div>`);
+  reactTimers[p] = setTimeout(() => { const el = box.querySelector(`.react.p${p}`); if (el) el.remove(); }, 4000);
+}
+
 function onlineMenuHTML() {
   return `<div class="box menu"><h2>Table ${esc(NET.code || '')}</h2>
     <div class="col">
@@ -1279,6 +1320,7 @@ function onlineMenuHTML() {
       <button class="btn wide" data-act="log">Game log</button>
       <button class="btn wide" data-act="rules">How to play</button>
       <button class="btn wide" data-act="askLeave">Leave table</button>
+      <button class="btn wide" data-act="toggleReacts">${reactsOff ? 'Show' : 'Hide'} others&rsquo; reactions</button>
       ${NET.msg ? speedSeg(NET.msg.settings.speed || 'normal', NET.msg.isHost ? 'data-netspeed' : null) : ''}
       ${NET.msg && !NET.msg.isHost ? '<p class="muted small center">Only the host can change the bot speed.</p>' : ''}
       <button class="btn primary wide" data-act="back">Back to table</button>

@@ -23,6 +23,12 @@ const SUIT_SYM = { S: '♠', H: '♥', D: '♦', C: '♣', NT: 'NT' };
 const SUIT_NAME = { S: 'Spades', H: 'Hearts', D: 'Diamonds', C: 'Clubs', NT: 'No Trump' };
 const POWER = { J: 8, '9': 7, A: 6, '10': 5, K: 4, Q: 3, '8': 2, '7': 1 };   // high → low
 const POINTS = { J: 3, '9': 2, A: 1, '10': 1, K: 0, Q: 0, '8': 0, '7': 0 };
+// Quick reactions at online tables: ready-made only (no typed messages), and always shown to the whole
+// table, so nothing can be passed privately to a partner. Nothing here may hint at cards.
+const REACTIONS = {
+  fast: 'Play fast 🙏', luck: 'Good luck!', wp: 'Well played!', cut: 'Nice cut!', oops: 'Oops!', more: 'One more round?',
+  lol: '😂', clap: '👏', fire: '🔥', wow: '😮',
+};
 const THANI = 57;   // the special "win every trick alone" call, ranked above every bid
 const TARGET = 12;
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
@@ -1083,7 +1089,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     Engine, useGame, game: () => G, newMatch, nextRound, nextStep, makeDraw, isBot,
     doBid, setTrump, reveal, playCard, callCot, legal, legalBids, canCallCot, cotHint,
-    matchOver, isKitty, serialize, deserialize, team, cards: () => CARDS, THANI, TARGET, VARIANTS, setVariant, variant: () => V,
+    matchOver, isKitty, serialize, deserialize, team, cards: () => CARDS, THANI, TARGET, VARIANTS, setVariant, variant: () => V, REACTIONS,
     viewFor, rotTokens, rotSeat, rotTeam, aiBid, aiTrump, aiPickCard, isBidding,
   };
 }
