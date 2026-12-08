@@ -146,6 +146,7 @@ section > p { color: var(--ink); }
 @media (max-width: 820px) { .tactics { grid-template-columns: 1fr; } }
 .tactics .card { display: grid; gap: 8px; align-content: start; }
 .tactics .card p { font-size: .92rem; }
+.vig ol.safe { font-size: .9rem; gap: 10px; }
 .example { font-size: .85rem; color: var(--muted); border-top: 1px dashed var(--rule); padding-top: 8px; }
 
 /* Assam timeline */
@@ -422,10 +423,45 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
     <ol class="safe">
       <li><b>Open data.</b> Publish every draft map as shapefiles, together with the assembly-segment results, so anyone can rerun the tests on this page.</li>
       <li><b>Fairness tests in the report.</b> Require the efficiency gap, the mean–median gap and a comparison with neutral maps for every state, and explain any outlier in writing.</li>
-      <li><b>Fixed criteria before drawing.</b> Set the population tolerance, compactness limits and rules for keeping districts and taluks intact before any line is drawn.</li>
+      <li><b>Fixed criteria before drawing.</b> Set the population tolerance, compactness limits and rules for keeping districts, gram panchayats, towns and wards intact before any line is drawn.</li>
       <li><b>Real votes for state members.</b> Give associate members a vote, or at least publish their dissent notes alongside the final order.</li>
       <li><b>A window for court review.</b> Allow a short, time-bound challenge period before the order takes effect.</li>
     </ol>
+  </section>
+
+  <section id="vigilance">
+    <span class="eyebrow">Staying vigilant</span>
+    <h2>A checklist for parties and citizens</h2>
+    <p>Reforms take time. Until then, the main protection is people who check each draft map quickly and object with evidence. The steps below apply to every party, the ruling party included, and to journalists, researchers and citizens' groups. A map that helps one side today can be turned against it at the next delimitation.</p>
+    <div class="tactics vig">
+      <div class="card">
+        <h3>Before any draft appears</h3>
+        <ol class="safe">
+          <li><b>Get the rules in writing.</b> Ask the Commission to publish its criteria before drawing: which census, how far seats may differ in size, which units stay whole (villages, panchayats, wards, taluks), and how reserved SC and ST seats are chosen.</li>
+          <li><b>Build your own baseline.</b> Collect booth-by-booth results (Form 20) for recent elections, polling-station maps, and panchayat and ward boundaries. Then generate many neutral maps, as this page does, so you know the normal range of outcomes before anyone shows you a map.</li>
+          <li><b>Staff the associate members.</b> Each state's 5 MPs and 5 MLAs on the Commission cannot vote, but they can ask questions and record dissent. Give them data analysts and mapping support.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>When a draft is published</h3>
+        <ol class="safe" start="4">
+          <li><b>Test the whole map within days.</b> Compare its seat count with the neutral range (the outlier test above). Check the efficiency gap and the mean–median gap, look for unusually lopsided seats (packing) and for one side's voters spread thinly across many seats (cracking), and check every seat's size.</li>
+          <li><b>Count split panchayats and towns.</b> Today's assembly map splits about 2% of gram panchayats, and a careful 336-seat map can do about as well. A much higher share, especially where it lines up with how areas vote, is a warning sign.</li>
+          <li><b>Check the reserved seats.</b> Which seats are reserved for SC or ST candidates can shift results as much as the boundaries do. Check that the choice follows the population figures the rules name.</li>
+          <li><b>Look for patterns, not single seats.</b> One odd boundary can have a good reason. A run of odd boundaries that all help the same side rarely does.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>Objecting so it counts</h3>
+        <ol class="safe" start="8">
+          <li><b>Object in writing, with maps and numbers.</b> Use the formal window for objections and the public sittings. Name the seat, the boundary and the rule it breaks.</li>
+          <li><b>Offer a better map.</b> An alternative that meets every rule and splits fewer panchayats is harder to dismiss than a general complaint.</li>
+          <li><b>Test your own side too.</b> Apply the same checks to changes that would help your party. Joint objections with other parties, or analysis by independent researchers, carry more weight than a complaint from one party alone.</li>
+          <li><b>Publish your data and methods.</b> Let journalists and researchers rerun your checks. Keep a record of dissent notes and replies, in case the final order has to be shown to be arbitrary in court; that bar is high.</li>
+        </ol>
+      </div>
+    </div>
+    <p class="small">Assam's 2023 redraw shows what to look for: an oversized seat won by a record margin (Dhubri, about 26 lakh voters) and panchayats such as Baghbar split across several seats.</p>
   </section>
 
   <section>
