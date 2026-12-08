@@ -94,6 +94,23 @@ path.ac.sel { stroke: var(--ink); stroke-width: 1.4; }
 .metric .k { font-size: .74rem; color: var(--muted); display: block; line-height: 1.3; }
 .metric .v { font-family: var(--font-mono); font-size: .98rem; font-variant-numeric: tabular-nums; }
 .metric .v.bad { color: var(--warn); }
+.zoombar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.zoombar button { min-width: 36px; }
+.zoomable { overflow: hidden; touch-action: none; border-radius: 4px; }
+.zoomable svg.main { cursor: grab; }
+.zoomable svg.main.drag { cursor: grabbing; }
+.selg { filter: drop-shadow(0 0 .6px var(--ink)) drop-shadow(0 0 .6px var(--ink)) drop-shadow(0 0 3px rgba(0,0,0,.35)); }
+.selg path.ac { stroke-width: .2; }
+.pickcard { background: var(--accent-soft); border-radius: 4px; padding: 10px 12px; font-size: .88rem; display: grid; gap: 4px; }
+.pickcard h4 { margin: 0; font-size: 1rem; }
+.s336list { max-height: 520px; overflow-y: auto; }
+.s336list tr { cursor: pointer; }
+.s336list tr:hover td, .s336list tr.on td { background: var(--accent-soft); }
+.s336list th:not(.num) { text-align: left; }
+.s336list th { position: sticky; top: 0; background: var(--surface); }
+.s336list td.from { font-size: .78rem; color: var(--muted); min-width: 14em; }
+#s336Find { font: inherit; font-size: 16px; padding: 6px 10px; border: 1px solid var(--rule); border-radius: 4px; background: var(--bg); color: var(--ink); flex: 1 1 12em; min-width: 0; }
+.w-nda { color: var(--nda); font-weight: 600; } .w-inc { color: var(--inc); font-weight: 600; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .78rem; color: var(--muted); align-items: center; }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -2px; margin-right: 4px; }
 .legend i.h { background: repeating-linear-gradient(45deg, var(--nda-3) 0 2px, var(--hatch) 2px 4px); }
@@ -119,7 +136,7 @@ section > p { color: var(--ink); }
 .seatsel select { flex: 1 1 12em; min-width: 0; }
 .seatsum .score .n { font-size: 1.8rem; }
 .seatlist { display: grid; gap: 2px; max-height: 560px; overflow-y: auto; padding-right: 4px; }
-.seatrow { display: grid; grid-template-columns: 2.6em minmax(0, 9em) minmax(0, 1fr) 4.6em; gap: 8px; align-items: center; font-size: .82rem; padding: 3px 4px; border-radius: 3px; cursor: default; }
+.seatrow { display: grid; grid-template-columns: 2.6em minmax(0, 9em) 3.6em minmax(0, 1fr) 4.6em; gap: 8px; align-items: center; font-size: .82rem; padding: 3px 4px; border-radius: 3px; cursor: default; }
 .seatrow:hover { background: var(--accent-soft); }
 .seatrow .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar { position: relative; height: 12px; background: var(--inc-1); border-radius: 2px; overflow: hidden; }
@@ -294,13 +311,25 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
     <div class="twocol">
       <div class="card" style="display:grid;gap:10px">
         <div class="score" id="s336Score"></div>
-        <div class="mapbox" id="s336Map"><p class="small">Loading polling-station blocks…</p></div>
-        <div class="legend"><span><i style="background:var(--nda-3)"></i>NDA seat</span><span><i style="background:var(--inc-3)"></i>INC seat</span><span>Each shade is one seat. Hover a block for details.</span></div>
+        <div class="zoombar"><button id="z336In" aria-label="Zoom in">+</button><button id="z336Out" aria-label="Zoom out">−</button><button id="z336Reset">Reset view</button><span class="small">Scroll or pinch to zoom, drag to move. Click a seat to select it.</span></div>
+        <div class="mapbox zoomable" id="s336Map"><p class="small">Loading polling-station blocks…</p></div>
+        <div class="legend"><span><i style="background:var(--nda-3)"></i>NDA seat</span><span><i style="background:var(--inc-3)"></i>INC (+ allies) seat</span><span>Each shade is one seat.</span></div>
+        <div id="s336Pick" class="pickcard" aria-live="polite"><p class="small">No seat selected. Click a seat on the map or in the list below.</p></div>
       </div>
       <div style="display:grid;gap:12px;align-content:start">
         <div class="card" style="overflow-x:auto"><table class="tbl wide" id="s336Table"></table></div>
         <div id="s336Text" style="display:grid;gap:10px"></div>
       </div>
+    </div>
+    <div class="card" style="display:grid;gap:10px">
+      <div class="seatsel">
+        <b id="s336ListTitle">Seat by seat</b>
+        <input id="s336Find" type="search" placeholder="Find a place, e.g. Mysore" aria-label="Find a seat by name or district">
+        <select id="s336Sort" aria-label="Sort seats"><option value="no">North to south</option><option value="nda">Most NDA first</option><option value="margin">Closest first</option><option value="votes">Most voters first</option></select>
+        <span class="small" id="s336Count"></span>
+      </div>
+      <div class="scroll s336list"><table class="tbl" id="s336List"></table></div>
+      <p class="small">Seat names are made up for this simulation: each new seat takes the name of the current constituency (or, for Lok Sabha, the current Lok Sabha seat) that supplies most of its voters, numbered when several new seats share one. "Votes" is the 2024 NDA + INC vote. "≈ Electors" scales it up to registered voters using the statewide ratio, at about 70% turnout and about 97% of votes going to NDA or INC.</p>
     </div>
   </section>
 
@@ -343,7 +372,7 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
     </div>
     <div class="twocol">
       <div style="display:grid;gap:10px">
-        <p>Each bar shows the NDA share of the two-party vote in one seat; the line marks 50%. Seats are sorted from most NDA to most INC. Hover a row to find the seat on the right-hand map at the top, when that map is the one shown there.</p>
+        <p>Each bar shows the NDA share of the two-party vote in one seat; the line marks 50%. Seats are sorted from most NDA to most INC. The figure before each bar is the approximate number of registered voters in that seat, in lakh (2024 NDA + INC votes × 1.46, for about 70% turnout). Hover a row to find the seat on the right-hand map at the top, when that map is the one shown there.</p>
         <p>In a fair map, seat shares spread out roughly in line with the vote. In a tilted map, the favoured side wins a long run of seats at 52–57%. Those margins are small but safe. The other side's voters are either <b>packed</b> into a few seats (60% or more) or left as 43–48% minorities everywhere else.</p>
         <div class="legend"><span><i style="background:var(--nda-3)"></i>NDA seat</span><span><i style="background:var(--inc-3)"></i>INC seat</span><span><i class="h"></i>Packed: winner has 60% or more</span></div>
       </div>
@@ -724,6 +753,7 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
       <div class="seatrow" tabindex="0" data-k="${s.k}">
         <span class="num">#${s.no}</span>
         <span class="nm" title="${s.acs.map(i => ACS[i].name).join(', ')}">${s.name}</span>
+        <span class="num small" title="Approximate registered voters (NDA + INC votes × 1.46)">≈${(s.tot * 1.46 / 1e5).toFixed(1)}L</span>
         <span class="bar" aria-label="NDA ${pct(s.share)}"><b style="width:${(s.share * 100).toFixed(1)}%"></b></span>
         ${s.packed ? '<span class="pill packed">PACKED</span>' : s.narrow ? '<span class="pill narrow">NARROW</span>' : `<span class="num small">${pct(s.share, 0)}</span>`}
       </div>`).join('');
@@ -1149,11 +1179,15 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
     try { S = await fetch('blocks336.json').then(r => r.json()); }
     catch (e) { document.getElementById('s336Map').innerHTML = '<p class="small">The polling-station data could not be loaded. Reload the page to try again.</p>'; return; }
     const BL = S.blocks, NB = BL.length;
+    const ELEC = 1.46;   // registered voters per NDA+INC vote in 2024: ~70% turnout, ~97% of votes to NDA or INC
+    const lakh = v => (v / 1e5).toFixed(v < 1e6 ? 2 : 1) + ' lakh';
+    const esc = t => String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     const TOTB = BL.reduce((m, b) => m + b.nda + b.inc, 0);
     let scen = 'neutral', lvl = 'ac';
     // map
     const svg = el('svg', { viewBox: `0 0 ${S.W} ${S.H}`, class: 'main', role: 'img', 'aria-label': 'Karnataka polling-station blocks coloured by seat' });
-    const paths = BL.map((b, i) => { const p = el('path', { d: b.d, class: 'ac' }, svg); p.dataset.i = i; return p; });
+    const gBase = el('g', {}, svg), gSel = el('g', { class: 'selg' }, svg);
+    const paths = BL.map((b, i) => { const p = el('path', { d: b.d, class: 'ac' }, gBase); p.dataset.i = i; return p; });
     const box = document.getElementById('s336Map'); box.innerHTML = ''; box.appendChild(svg);
     const ACN = new Map(ACS.map(a => [a.id, a]));
     // group of current ACs each block belongs to, per scenario
@@ -1167,11 +1201,24 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
     }
     function an336(sc, lv) {
       const plan = seatsOf(sc, lv); const K = Math.max(...plan) + 1;
-      const st = Array.from({ length: K }, () => ({ nda: 0, inc: 0, n: 0 }));
-      plan.forEach((k, i) => { st[k].nda += BL[i].nda; st[k].inc += BL[i].inc; st[k].n++; });
+      const st = Array.from({ length: K }, (_, k) => ({ k, nda: 0, inc: 0, n: 0, sx: 0, sy: 0, x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, from: new Map(), dist: new Map() }));
+      plan.forEach((k, i) => { const b = BL[i], s = st[k], v = b.nda + b.inc, a = ACN.get(b.ac);
+        s.nda += b.nda; s.inc += b.inc; s.n++; s.sx += b.cx * v; s.sy += b.cy * v;
+        s.x0 = Math.min(s.x0, b.cx); s.x1 = Math.max(s.x1, b.cx); s.y0 = Math.min(s.y0, b.cy); s.y1 = Math.max(s.y1, b.cy);
+        const key = lv === 'ac' ? b.ac : (a ? a.ls : '?');
+        s.from.set(key, (s.from.get(key) || 0) + v);
+        const dn = a ? a.district.replace(/\*/g, '') : '?'; s.dist.set(dn, (s.dist.get(dn) || 0) + v); });
       let wN = 0, wI = 0;
       st.forEach(s => { s.tot = s.nda + s.inc; s.win = s.nda > s.inc ? 'nda' : 'inc'; s.share = s.nda / s.tot; s.margin = Math.abs(s.nda - s.inc) / s.tot;
+        s.cx = s.sx / s.tot; s.cy = s.sy / s.tot; s.elec = s.tot * ELEC;
+        s.fromList = [...s.from.entries()].sort((x, y) => y[1] - x[1]).map(([key, v]) => ({ key, name: lv === 'ac' ? (ACN.get(key) ? ACN.get(key).name : 'AC ' + key) : key, f: v / s.tot }));
+        s.districts = [...s.dist.entries()].sort((x, y) => y[1] - x[1]).map(e => e[0]);
         const h = s.tot / 2; if (s.win === 'nda') { wN += s.nda - h; wI += s.inc; } else { wI += s.inc - h; wN += s.nda; } });
+      // numbering north to south, names from the main source constituency
+      [...st].sort((a, b) => (Math.round(a.cy / 12) - Math.round(b.cy / 12)) || (a.cx - b.cx)).forEach((s, r) => { s.no = r + 1; });
+      const byBase = new Map();
+      [...st].sort((a, b) => a.no - b.no).forEach(s => { const base = s.fromList[0].name.replace(/\s*\((SC|ST)\)/, ''); s.base = base; if (!byBase.has(base)) byBase.set(base, []); byBase.get(base).push(s); });
+      byBase.forEach(arr => arr.forEach((s, j) => { s.name = arr.length > 1 ? `${s.base} ${j + 1}` : s.base; }));
       // tones
       const nb = st.map(() => new Set());
       plan.forEach((k, i) => BL[i].adj.forEach(j => { if (plan[j] !== k) nb[k].add(plan[j]); }));
@@ -1186,9 +1233,111 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
     const cache = {};
     const get = (sc, lv) => cache[sc + lv] || (cache[sc + lv] = an336(sc, lv));
 
+    // ---- selection ----
+    let pick = null;
+    function applyPick() {
+      const A = get(scen, lvl);
+      svg.classList.toggle('dim', pick !== null);
+      paths.forEach((p, i) => { const on = pick !== null && A.plan[i] === pick; p.classList.toggle('hl', on);
+        if (on && p.parentNode !== gSel) gSel.appendChild(p); else if (!on && p.parentNode !== gBase) gBase.appendChild(p); });
+      const card = document.getElementById('s336Pick');
+      document.querySelectorAll('#s336List tr[data-k]').forEach(r => r.classList.toggle('on', +r.dataset.k === pick));
+      if (pick === null) { card.innerHTML = '<p class="small">No seat selected. Click a seat on the map or in the list below.</p>'; return; }
+      const s = A.st[pick];
+      let extra;
+      if (lvl === 'ac') {
+        const P = get(scen, 'pc'), ps = P.st[S.plans.pcs[scen][pick]];
+        const g = GRP[scen] && GRP[scen].get(s.fromList[0].key);
+        extra = `<span>Part of Lok Sabha seat <b>#${ps.no} ${esc(ps.name)}</b>.</span>` +
+          (g ? `<span>Carved from the group ${g.map(a => esc(ACN.get(a) ? ACN.get(a).name : a)).join(' + ')}, which was split into ${grpSeats(scen, g)} new seats.</span>` : '');
+      } else {
+        const Aac = get(scen, 'ac'), kids = Aac.st.filter(x => S.plans.pcs[scen][x.k] === pick).sort((a, b) => a.no - b.no);
+        extra = `<span>Assembly seats (${kids.length}): ${kids.map(x => `#${x.no} ${esc(x.name)}`).join(', ')}.</span>`;
+      }
+      card.innerHTML = `<h4>#${s.no} ${esc(s.name)} <span class="small">· ${lvl === 'ac' ? 'assembly' : 'Lok Sabha'} seat</span></h4>
+        <span><b class="w-${s.win}">${s.win === 'nda' ? 'NDA' : 'INC'}</b> wins by ${pct(s.margin)} · NDA ${fmtIN(Math.round(s.nda))}, INC ${fmtIN(Math.round(s.inc))}</span>
+        <span>About ${lakh(s.elec)} registered voters (${lakh(s.tot)} NDA + INC votes in 2024) · ${esc(s.districts.join(', '))}</span>
+        <span>Made from: ${s.fromList.map(f => `${esc(f.name)} ${pct(f.f, 0)}`).join(', ')}</span>${extra}`;
+    }
+    function setPick(k, zoom) {
+      pick = (k === pick && !zoom) ? null : k; applyPick();
+      if (zoom && pick !== null) { const s = get(scen, lvl).st[pick]; zoomTo(s.x0, s.y0, s.x1, s.y1); }
+    }
+    // ---- zoom and pan (viewBox) ----
+    const vb = { x: 0, y: 0, w: S.W, h: S.H };
+    const setVB = () => {
+      vb.w = Math.min(S.W, Math.max(S.W / 14, vb.w)); vb.h = vb.w * S.H / S.W;
+      vb.x = Math.min(S.W - vb.w * .2, Math.max(-vb.w * .8, vb.x)); vb.y = Math.min(S.H - vb.h * .2, Math.max(-vb.h * .8, vb.y));
+      svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+    };
+    const toSvg = (cx, cy) => { const r = svg.getBoundingClientRect(); return [vb.x + (cx - r.left) / r.width * vb.w, vb.y + (cy - r.top) / r.height * vb.h]; };
+    function zoomAt(f, px, py) { vb.x = px - (px - vb.x) * f; vb.y = py - (py - vb.y) * f; vb.w *= f; setVB(); }
+    function zoomTo(x0, y0, x1, y1) {
+      const pad = 18, w = Math.max(x1 - x0 + 2 * pad, (y1 - y0 + 2 * pad) * S.W / S.H, S.W / 10);
+      vb.w = w; vb.h = w * S.H / S.W; vb.x = (x0 + x1) / 2 - vb.w / 2; vb.y = (y0 + y1) / 2 - vb.h / 2; setVB();
+    }
+    svg.addEventListener('wheel', ev => { ev.preventDefault(); const [px, py] = toSvg(ev.clientX, ev.clientY); zoomAt(ev.deltaY > 0 ? 1.2 : 1 / 1.2, px, py); }, { passive: false });
+    const ptrs = new Map(); let moved = 0, pinch0 = null;
+    svg.addEventListener('pointerdown', ev => { svg.setPointerCapture(ev.pointerId); ptrs.set(ev.pointerId, [ev.clientX, ev.clientY]); moved = 0; pinch0 = null; svg.classList.add('drag'); });
+    svg.addEventListener('pointerup', ev => {
+      svg.classList.remove('drag'); const was = ptrs.size; ptrs.delete(ev.pointerId);
+      if (was === 1 && moved < 5) {   // a click, not a drag
+        const t = document.elementFromPoint(ev.clientX, ev.clientY);
+        if (t && t.classList && t.classList.contains('ac') && t.dataset.i) setPick(get(scen, lvl).plan[+t.dataset.i]); else setPick(null);
+      }
+    });
+    svg.addEventListener('pointercancel', ev => { ptrs.delete(ev.pointerId); svg.classList.remove('drag'); });
+    svg.addEventListener('pointermove', ev => {
+      if (ptrs.has(ev.pointerId)) {
+        const prev = ptrs.get(ev.pointerId), r = svg.getBoundingClientRect();
+        if (ptrs.size === 1) {
+          const dx = ev.clientX - prev[0], dy = ev.clientY - prev[1]; moved += Math.abs(dx) + Math.abs(dy);
+          vb.x -= dx / r.width * vb.w; vb.y -= dy / r.height * vb.h; setVB();
+        } else if (ptrs.size === 2) {
+          ptrs.set(ev.pointerId, [ev.clientX, ev.clientY]); moved = 99;
+          const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+          if (pinch0) { const [px, py] = toSvg((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); zoomAt(pinch0 / d, px, py); }
+          pinch0 = d; return;
+        }
+        ptrs.set(ev.pointerId, [ev.clientX, ev.clientY]);
+        if (moved > 5) { hideTip(); return; }
+      }
+      const t = ev.target; if (!t.classList || !t.classList.contains('ac')) { hideTip(); return; }
+      const i = +t.dataset.i, b = BL[i], A = get(scen, lvl), s = A.st[A.plan[i]];
+      showTip(ev, `<b>#${s.no} ${esc(s.name)}</b> <span class="mono">${lvl === 'ac' ? 'assembly' : 'Lok Sabha'}</span><br>
+        <b>${s.win.toUpperCase()}</b> by ${pct(s.margin)} · NDA ${pct(s.share)}<br><span class="mono">≈ ${lakh(s.elec)} voters</span>
+        <hr style="border:0;border-top:1px solid currentColor;opacity:.3;margin:6px 0"><span class="small">Block of ${b.booths} booths in today's ${esc(ACN.get(b.ac) ? ACN.get(b.ac).name : 'AC ' + b.ac)}. Click to select the seat.</span>`);
+    });
+    svg.addEventListener('pointerleave', hideTip);
+    document.getElementById('z336In').addEventListener('click', () => zoomAt(1 / 1.5, vb.x + vb.w / 2, vb.y + vb.h / 2));
+    document.getElementById('z336Out').addEventListener('click', () => zoomAt(1.5, vb.x + vb.w / 2, vb.y + vb.h / 2));
+    document.getElementById('z336Reset').addEventListener('click', () => { vb.x = 0; vb.y = 0; vb.w = S.W; setVB(); setPick(null); });
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && pick !== null) setPick(null); });
+
+    // ---- seat-by-seat list ----
+    const findBox = document.getElementById('s336Find'), sortSel = document.getElementById('s336Sort');
+    function renderList() {
+      const A = get(scen, lvl), q = findBox.value.trim().toLowerCase();
+      const P = lvl === 'ac' ? get(scen, 'pc') : null, Aac = lvl === 'pc' ? get(scen, 'ac') : null;
+      let rows = A.st.filter(s => !q || (s.name + ' ' + s.districts.join(' ') + ' ' + s.fromList.map(f => f.name).join(' ')).toLowerCase().includes(q));
+      const by = { no: (a, b) => a.no - b.no, nda: (a, b) => b.share - a.share, margin: (a, b) => a.margin - b.margin, votes: (a, b) => b.tot - a.tot }[sortSel.value];
+      rows.sort(by);
+      const nm = { neutral: 'neutral map', nda: 'map tilted to NDA', inc: 'map tilted to INC' }[scen];
+      document.getElementById('s336ListTitle').textContent = `${A.K} ${lvl === 'ac' ? 'assembly' : 'Lok Sabha'} seats · ${nm}`;
+      document.getElementById('s336Count').textContent = q ? `${rows.length} of ${A.K} shown` : `Average ≈ ${lakh(TOTB * ELEC / A.K)} voters per seat`;
+      document.getElementById('s336List').innerHTML = `<thead><tr><th>No.</th><th>Seat</th><th>District</th><th>${lvl === 'ac' ? 'Made from today\'s constituencies' : 'Made from today\'s Lok Sabha seats'}</th><th class="num">Votes</th><th class="num">≈ Electors</th><th class="num">NDA %</th><th class="num">Result</th>${lvl === 'ac' ? '<th>Lok Sabha seat</th>' : ''}</tr></thead><tbody>` +
+        rows.map(s => `<tr data-k="${s.k}" tabindex="0"${s.k === pick ? ' class="on"' : ''}><td class="num">${s.no}</td><td>${esc(s.name)}</td><td>${esc(s.districts.join(', '))}</td>
+          <td class="from">${s.fromList.map(f => `${esc(f.name)} ${pct(f.f, 0)}`).join(', ')}</td><td class="num">${lakh(s.tot)}</td><td class="num">${lakh(s.elec)}</td><td class="num">${pct(s.share)}</td>
+          <td class="num"><span class="w-${s.win}">${s.win === 'nda' ? 'NDA' : 'INC'}</span> +${(100 * s.margin).toFixed(1)}</td>${lvl === 'ac' ? `<td>${(ps => `#${ps.no} ${esc(ps.name)}`)(P.st[S.plans.pcs[scen][s.k]])}</td>` : ''}</tr>`).join('') + '</tbody>';
+    }
+    document.getElementById('s336List').addEventListener('click', ev => { const r = ev.target.closest('tr[data-k]'); if (r) { setPick(+r.dataset.k, true); document.getElementById('s336Map').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } });
+    document.getElementById('s336List').addEventListener('keydown', ev => { const r = ev.target.closest('tr[data-k]'); if (r && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); setPick(+r.dataset.k, true); } });
+    findBox.addEventListener('input', renderList); sortSel.addEventListener('change', renderList);
+
     function render() {
       const A = get(scen, lvl);
       paths.forEach((p, i) => { const k = A.plan[i]; p.style.fill = `var(--${A.st[k].win}-${A.tone[k] + 1})`; });
+      pick = null; applyPick(); renderList();
       const ref = lvl === 'ac'
         ? `Today's 224 seats: NDA led in ${ACS.filter(a => a.nda > a.inc).length}, INC in ${ACS.filter(a => a.inc > a.nda).length}`
         : `Earlier 42-seat maps from today's 224 seats: neutral ${analyse(plans.neutral).nN}–${analyse(plans.neutral).nI}`;
@@ -1197,16 +1346,6 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
         <div><span class="n inc">${A.nI}</span><span class="lbl">INC of ${A.K}</span></div>
         <div><span class="lbl" style="max-width:16em">${ref}</span></div>`;
     }
-    svg.addEventListener('pointermove', ev => {
-      const t = ev.target; if (!t.classList || !t.classList.contains('ac')) { hideTip(); return; }
-      const i = +t.dataset.i, b = BL[i], A = get(scen, lvl), s = A.st[A.plan[i]], old = ACN.get(b.ac);
-      showTip(ev, `<b>Block in ${old ? old.name : 'AC ' + b.ac}</b> <span class="mono">${b.booths} booths</span><br>
-        <span class="mono">NDA ${fmtIN(b.nda)} · INC ${fmtIN(b.inc)}</span><hr style="border:0;border-top:1px solid currentColor;opacity:.3;margin:6px 0">
-        ${lvl === 'ac' ? 'Assembly' : 'Lok Sabha'} seat: <b>${s.win.toUpperCase()}</b> by ${pct(s.margin)}<br><span class="mono">${s.n} blocks · NDA ${pct(s.share)}</span>${(() => { const g = GRP[scen] && GRP[scen].get(b.ac); if (!g) return '';
-          return `<hr style="border:0;border-top:1px solid currentColor;opacity:.3;margin:6px 0">Grouped: ${g.map(a => ACN.get(a) ? ACN.get(a).name : a).join(' + ')} → ${grpSeats(scen, g)} new seats`; })()}`);
-    });
-    svg.addEventListener('pointerleave', hideTip);
-
     // table + text
     const sc3 = ['neutral', 'nda', 'inc'], nm = { neutral: 'Neutral', nda: 'Tilted to NDA', inc: 'Tilted to INC' };
     const R = Object.fromEntries(sc3.map(s => [s, { ac: get(s, 'ac'), pc: get(s, 'pc') }]));
@@ -1221,8 +1360,11 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
     const pcN = analyse(plans.ndaC).nN, pcI = analyse(plans.incC).nI;
     const gsum = sc => { const gs = (S.plans.groups || {})[sc] || []; const c = [1, 2, 3].map(k => gs.filter(g => g.length === k).length); const xd = gs.filter(g => new Set(g.map(a => ACN.get(a) && ACN.get(a).district)).size > 1).length;
       return `${gs.length} groups (${c[0]} single, ${c[1]} pairs, ${c[2]} triples${xd ? `; ${xd} cross a district line because no within-district split fits` : '; none crosses a district line'})`; };
-    const gtext = S.plans.groups ? `<p><b>How the groups were chosen.</b> Neutral map: ${gsum('neutral')}, chosen for short boundaries. NDA-tilted: ${gsum('nda')}. INC-tilted: ${gsum('inc')}. Hover a block to see which current constituencies were grouped together.</p>` : '';
-    document.getElementById('s336Text').innerHTML = gtext + `
+    const gtext = S.plans.groups ? `<p><b>How the groups were chosen.</b> Neutral map: ${gsum('neutral')}, chosen for short boundaries. NDA-tilted: ${gsum('nda')}. INC-tilted: ${gsum('inc')}. Click a seat to see which current constituencies were grouped to make it.</p>` : '';
+    const avg = k => lakh(TOTB * ELEC / k);
+    const sizes = `<p><b>How big the seats are.</b> Karnataka cast about ${(TOTB / 1e7).toFixed(2)} crore NDA + INC votes in 2024, from roughly ${(TOTB * ELEC / 1e7).toFixed(1)} crore registered voters. Spread evenly, that is about ${avg(224)} voters for each of today's 224 assembly seats and ${avg(336)} for each of 336 new ones; about ${avg(28)} for each of today's 28 Lok Sabha seats and ${avg(42)} for each of 42. The seat-by-seat list below gives the figure for every new seat. The real Delimitation Commission sizes seats by census population, not voters, so its seats would differ somewhat.</p>`;
+    const parties = `<p class="small"><b>Who "NDA" and "INC" stand for.</b> NDA is BJP plus JD(S). INC stands for Congress and any allies it backs: in Karnataka, Congress fought all 28 Lok Sabha seats in 2024 itself, but in the 2023 assembly election it supported an ally, the Sarvodaya Karnataka Paksha, in Melukote. About 3% of 2024 votes went to other parties and independents. They are left out here, because none of them led a single assembly segment in 2024. In a real assembly election a few seats usually go elsewhere: in 2023, 4 of 224 went to independents and smaller parties. So some seats this page counts for NDA or INC could in practice go to an independent or a local party.</p>`;
+    document.getElementById('s336Text').innerHTML = gtext + sizes + parties + `
       <p><b>Assembly.</b> With the same 2024 votes, a neutral 336-seat map gives NDA ${n.ac.nN} seats and INC ${n.ac.nI}. Drawn for NDA, it gives NDA ${d.ac.nN} (${d.ac.nN - n.ac.nN >= 0 ? '+' : ''}${d.ac.nN - n.ac.nN}). Drawn for INC, it gives INC ${c.ac.nI} (${c.ac.nI - n.ac.nI >= 0 ? '+' : ''}${c.ac.nI - n.ac.nI}). The swing between the two tilted maps is ${d.ac.nN - c.ac.nN} assembly seats, or ${pct((d.ac.nN - c.ac.nN) / 336, 0)} of the house.</p>
       <p><b>Lok Sabha, built on top.</b> Because each Lok Sabha seat must contain 8 whole assembly seats, whoever draws the assembly map also shapes the Lok Sabha map. The NDA-tilted version gives NDA ${d.pc.nN} of 42 Lok Sabha seats and the INC-tilted version gives INC ${c.pc.nI}. Built from today's 224 constituencies, the most each side could get was NDA ${pcN} and INC ${pcI}. ${d.pc.nN >= pcN - 1 || c.pc.nI >= pcI - 1 ? 'So even when new assembly seats may only be carved out of neighbouring constituencies within a district, the Lok Sabha tilt reaches about the same ceiling as an unrestricted redraw.' : 'Here the neighbour rule does hold the Lok Sabha tilt below the unrestricted ceiling.'}</p>
       <p class="small"><b>Read with care.</b> Booth boundaries are real, from the Karnataka State Remote Sensing Applications Centre via an open scrape (2022). Booth-level results are not used: each 2024 constituency's votes are spread evenly over its booths. Real booth results vary from street to street, which would let a mapmaker tilt the map more precisely than shown here. 2024 Lok Sabha votes stand in for an assembly election.</p>`;
