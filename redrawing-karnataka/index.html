@@ -372,7 +372,7 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
     </div>
     <div class="twocol">
       <div style="display:grid;gap:10px">
-        <p>Each bar shows the NDA share of the two-party vote in one seat; the line marks 50%. Seats are sorted from most NDA to most INC. The figure before each bar is the approximate number of registered voters in that seat, in lakh (2024 NDA + INC votes × 1.46, for about 70% turnout). Hover a row to find the seat on the right-hand map at the top, when that map is the one shown there.</p>
+        <p>Each bar shows the NDA share of the two-party vote in one seat; the line marks 50%. Seats are sorted from most NDA to most INC. The figure before each bar is the approximate number of registered voters in that seat, in lakh (2024 NDA + INC votes × 1.46, for about 70% turnout). Hover a row to find the seat on the right-hand map at the top, when that map is the one shown there; click a row to select and zoom to the seat.</p>
         <p>In a fair map, seat shares spread out roughly in line with the vote. In a tilted map, the favoured side wins a long run of seats at 52–57%. Those margins are small but safe. The other side's voters are either <b>packed</b> into a few seats (60% or more) or left as 43–48% minorities everywhere else.</p>
         <div class="legend"><span><i style="background:var(--nda-3)"></i>NDA seat</span><span><i style="background:var(--inc-3)"></i>INC seat</span><span><i class="h"></i>Packed: winner has 60% or more</span></div>
       </div>
@@ -581,8 +581,10 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
       </div>
       <div class="score" id="score${side}"></div>
       <div class="seatstrip" id="strip${side}" aria-hidden="true"></div>
-      <div class="mapbox" id="map${side}"></div>
-      <div class="legend"><span><i style="background:var(--nda-3)"></i>NDA (BJP + JD(S))</span><span><i style="background:var(--inc-3)"></i>INC</span><span><i class="h"></i>Packed seat</span><span>Shades separate neighbouring seats</span></div>
+      <div class="zoombar"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="reset">Reset view</button><span class="small">Scroll or pinch to zoom, drag to move, click a seat.</span></div>
+      <div class="mapbox zoomable" id="map${side}"></div>
+      <div class="legend"><span><i style="background:var(--nda-3)"></i>NDA (BJP + JD(S))</span><span><i style="background:var(--inc-3)"></i>INC (+ allies)</span><span><i class="h"></i>Packed seat</span><span>Shades separate neighbouring seats</span></div>
+      <div class="pickcard" id="pick${side}" aria-live="polite"><p class="small">Click a seat on the map, or a row in the seat lists further down, to see its details.</p></div>
       ${side === 'B' ? `<div class="editbar" id="editbar">
         <div class="row"><button id="editBtn" class="primary">Redraw this map yourself</button><button id="resetBtn" hidden>Start again from neutral</button></div>
         <span class="editmsg" id="editMsg">Copies the map shown here so you can move constituencies between seats.</span></div>` : ''}
@@ -597,10 +599,13 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
     insetBox.appendChild(ins.svg); mapbox.appendChild(insetBox);
     // marker on main map for inset area
     el('rect', { x: bx0, y: by0, width: bx1 - bx0, height: by1 - by0, style: 'fill:none;stroke:var(--ink);stroke-width:.8;stroke-dasharray:2 2' }, main.svg);
-    const P = { side, sel, views: [main, ins], an: null, key: initial, hlSeat: null, selSeat: null };
+    const P = { side, sel, views: [main, ins], an: null, key: initial, hlSeat: null, selSeat: null, pick: null };
     sel.addEventListener('change', () => { setPlan(P, sel.value); });
+    P.zoom = makeZoom(main.svg, D.W, D.H, z => { insetBox.hidden = z; });
+    root.querySelectorAll('.zoombar button').forEach(b => b.addEventListener('click', () => P.zoom[b.dataset.z]()));
     [main, ins].forEach(v => {
       v.svg.addEventListener('pointermove', ev => {
+        if (v === main && P.zoom.dragging()) { hideTip(); return; }
         const t = ev.target; if (!t.classList || !t.classList.contains('ac')) { hideTip(); hover(P, null); return; }
         const i = +t.dataset.i, a = ACS[i], s = P.an.seats[planOf(P)[i]];
         hover(P, s.k);
@@ -610,8 +615,11 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
       });
       v.svg.addEventListener('pointerleave', () => { hideTip(); hover(P, null); });
       v.svg.addEventListener('click', ev => {
-        const t = ev.target; if (!t.classList || !t.classList.contains('ac')) return;
+        if (v === main && P.zoom.wasDrag()) return;
+        const t = ev.target;
+        if (!t.classList || !t.classList.contains('ac')) { if (!(P.side === 'B' && editing)) pickSeat(P, null); return; }
         if (P.side === 'B' && editing) editClick(+t.dataset.i);
+        else { const k = planOf(P)[+t.dataset.i]; pickSeat(P, P.pick === k ? null : k); }
       });
     });
     return P;
@@ -619,11 +627,67 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
   const planOf = P => plans[P.key];
 
   function hover(P, k) {
-    if (P.hlSeat === k) return; P.hlSeat = k;
+    const eff = k !== null ? k : P.pick;
+    if (P.hlSeat === eff) return; P.hlSeat = eff;
     P.views.forEach(v => {
-      v.svg.classList.toggle('dim', k !== null);
-      v.paths.forEach((p, i) => p.classList.toggle('hl', k !== null && planOf(P)[i] === k));
+      v.svg.classList.toggle('dim', eff !== null);
+      v.paths.forEach((p, i) => p.classList.toggle('hl', eff !== null && planOf(P)[i] === eff));
     });
+  }
+  function pickSeat(P, k, zoom) {
+    P.pick = k; P.hlSeat = undefined; hover(P, null);
+    const card = document.getElementById('pick' + P.side);
+    if (k === null || !P.an.seats[k]) { P.pick = null; hover(P, null); card.innerHTML = '<p class="small">Click a seat on the map, or a row in the seat lists further down, to see its details.</p>'; return; }
+    const s = P.an.seats[k], dists = [...new Set(s.acs.map(i => cleanD(ACS[i].district)))];
+    card.innerHTML = `<h4>Seat ${s.no} · ${s.name} <span class="small">· ${PLAN_LABELS[P.key]}</span></h4>
+      <span><b class="w-${s.win}">${s.win === 'nda' ? 'NDA' : 'INC'}</b> wins by ${pct(s.margin)}${s.packed ? ' (packed)' : ''} · NDA ${fmtIN(s.nda)}, INC ${fmtIN(s.inc)}</span>
+      <span>About ${(s.tot * 1.46 / 1e5).toFixed(1)} lakh registered voters (${(s.tot / 1e5).toFixed(1)} lakh NDA + INC votes) · size ${s.dev >= 0 ? '+' : ''}${pct(s.dev)} vs the average seat · ${dists.join(', ')}</span>
+      <span>${s.acs.length} assembly constituencies: ${[...s.acs].sort((a, b) => ACS[a].name.localeCompare(ACS[b].name)).map(i => `${ACS[i].name} <span class="mono small">${pct(ACS[i].nda / (ACS[i].nda + ACS[i].inc), 0)} NDA</span>`).join(', ')}</span>`;
+    if (zoom) {
+      const xs = s.acs.map(i => ACS[i].cx), ys = s.acs.map(i => ACS[i].cy);
+      P.zoom.zoomTo(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys));
+    }
+  }
+
+  // shared zoom + pan on an SVG viewBox (wheel, drag, pinch); click detection stays with the caller
+  function makeZoom(svg, W, H, onZoomed) {
+    const vb = { x: 0, y: 0, w: W };
+    const set = () => {
+      vb.w = Math.min(W, Math.max(W / 12, vb.w)); const h = vb.w * H / W;
+      vb.x = Math.min(W - vb.w * .2, Math.max(-vb.w * .8, vb.x)); vb.y = Math.min(H - h * .2, Math.max(-h * .8, vb.y));
+      svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${h}`);
+      if (onZoomed) onZoomed(vb.w < W * .98);
+    };
+    const toSvg = (cx, cy) => { const r = svg.getBoundingClientRect(); return [vb.x + (cx - r.left) / r.width * vb.w, vb.y + (cy - r.top) / r.height * vb.w * H / W]; };
+    const zoomAt = (f, px, py) => { vb.x = px - (px - vb.x) * f; vb.y = py - (py - vb.y) * f; vb.w *= f; set(); };
+    const mid = () => [vb.x + vb.w / 2, vb.y + vb.w * H / W / 2];
+    svg.addEventListener('wheel', ev => { ev.preventDefault(); const [px, py] = toSvg(ev.clientX, ev.clientY); zoomAt(ev.deltaY > 0 ? 1.2 : 1 / 1.2, px, py); }, { passive: false });
+    const ptrs = new Map(); let moved = 0, pinch0 = null, lastDrag = false;
+    svg.addEventListener('pointerdown', ev => { ptrs.set(ev.pointerId, [ev.clientX, ev.clientY]); moved = 0; pinch0 = null; lastDrag = false; });
+    const end = ev => { if (ptrs.delete(ev.pointerId)) { lastDrag = moved > 5; svg.classList.remove('drag'); } };
+    svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+    svg.addEventListener('pointermove', ev => {
+      if (!ptrs.has(ev.pointerId)) return;
+      const prev = ptrs.get(ev.pointerId), r = svg.getBoundingClientRect();
+      if (ptrs.size === 1) {
+        const dx = ev.clientX - prev[0], dy = ev.clientY - prev[1]; moved += Math.abs(dx) + Math.abs(dy);
+        if (moved > 5) {
+          if (!svg.hasPointerCapture(ev.pointerId)) { svg.setPointerCapture(ev.pointerId); svg.classList.add('drag'); }
+          vb.x -= dx / r.width * vb.w; vb.y -= dy / r.height * vb.w * H / W; set();
+        } else return;   // keep the start point until the pointer really moves
+      } else if (ptrs.size === 2) {
+        moved = 99; ptrs.set(ev.pointerId, [ev.clientX, ev.clientY]);
+        const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (pinch0) { const [px, py] = toSvg((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); zoomAt(pinch0 / d, px, py); }
+        pinch0 = d; return;
+      }
+      ptrs.set(ev.pointerId, [ev.clientX, ev.clientY]);
+    });
+    return {
+      in: () => zoomAt(1 / 1.5, ...mid()), out: () => zoomAt(1.5, ...mid()), reset: () => { vb.x = 0; vb.y = 0; vb.w = W; set(); },
+      zoomTo: (x0, y0, x1, y1) => { const pad = 22, w = Math.max(x1 - x0 + 2 * pad, (y1 - y0 + 2 * pad) * W / H, W / 8); vb.w = w; vb.x = (x0 + x1) / 2 - w / 2; vb.y = (y0 + y1) / 2 - w * H / W / 2; set(); },
+      dragging: () => ptrs.size > 0 && moved > 5, wasDrag: () => lastDrag
+    };
   }
 
   function render(P) {
@@ -662,11 +726,12 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
       ['Largest size gap', `${pct(an.maxDev, 0)}`, tolBad, `Largest difference from the average seat size, measured in votes cast. The rule for the new maps is ±${pct(D.tol, 0)}.`],
       ['Average seat spread', `${an.spreadKm.toFixed(0)} km`, false, 'Average distance from a constituency to its seat centre. Lower means more compact.']
     ].map(([k, v, bad, t]) => `<div class="metric" title="${t}"><span class="k">${k}</span><span class="v${bad ? ' bad' : ''}">${v}</span></div>`).join('');
+    pickSeat(P, P.pick);   // refresh the selected seat's highlight and card (seats can change while editing)
   }
 
   function setPlan(P, key) {
     if (key === 'custom' && !plans.custom) plans.custom = plans.neutral.slice();
-    P.key = key; P.sel.value = key; P.selSeat = null;
+    P.key = key; P.sel.value = key; P.selSeat = null; P.pick = null;
     if (P.side === 'B' && key !== 'custom' && editing) stopEdit();
     render(P); updateAll();
   }
@@ -763,6 +828,13 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
       const on = () => { if (B.key === key) hover(B, k); }, off = () => { if (B.key === key) hover(B, null); };
       r.addEventListener('mouseenter', on); r.addEventListener('focus', on);
       r.addEventListener('mouseleave', off); r.addEventListener('blur', off);
+      const go = () => {   // select this seat on a map panel that shows this plan (the After panel by default)
+        const P = A.key === key ? A : B;
+        if (P.key !== key) setPlan(P, key);
+        pickSeat(P, k, true); P.sel.closest('.panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      };
+      r.addEventListener('click', go); r.addEventListener('keydown', ev => { if (ev.key === 'Enter') go(); });
+      r.style.cursor = 'pointer';
     });
   }
 
@@ -1166,8 +1238,7 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
 
   const A = makePanel(document.getElementById('pA'), 'A', 'current');
   const B = makePanel(document.getElementById('pB'), 'B', 'nda');
-  render(A); render(B); updateAll(); updateExamples(); drawHist(42); anatomy();
-  document.querySelectorAll('#histFmt button').forEach(b => b.addEventListener('click', () => drawHist(+b.dataset.f)));
+  render(A); render(B); updateAll(); updateExamples(); drawHist(42); anatomy();  document.querySelectorAll('#histFmt button').forEach(b => b.addEventListener('click', () => drawHist(+b.dataset.f)));
   ['anFmt', 'anDir'].forEach(id => document.getElementById(id).addEventListener('change', anatomy));
   segToggle('incFmt', 42, incSection);
   segToggle('cmpFmt', 42, compareSection);
