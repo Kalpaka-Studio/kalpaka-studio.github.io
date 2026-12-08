@@ -300,7 +300,7 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
     <p>The bill also enlarges every state assembly by 50%, so Karnataka's 224 assembly constituencies become 336, and each Lok Sabha seat must be built from whole assembly seats. This simulation redraws both levels from real polling-station boundaries: first 336 assembly seats, then 42 Lok Sabha seats of 8 assembly seats each.</p>
     <p><b>The rule used here keeps the map tied to today's geography.</b> A new seat can only be made by grouping one to three <em>neighbouring</em> current constituencies and splitting that area into new seats, for example 2 neighbours into 3 seats or 3 into 5 (or 1 into 2 where it is large enough). Polling stations never move between groups. No new seat may sit inside another seat like an enclave. Groups stay inside one district wherever the numbers allow, so new assembly seats keep to district lines; Lok Sabha seats may combine assembly seats from two districts, as they do today. Even so, the mapmaker still chooses which neighbours to group and where the split lines run, and that turns out to be enough.</p>
     <div class="controls">
-      <div class="seg" id="s336Scen" role="group" aria-label="Scenario"><button data-f="neutral">Neutral</button><button data-f="nda">Tilted to NDA</button><button data-f="inc">Tilted to INC</button></div>
+      <div class="seg" id="s336Scen" role="group" aria-label="Scenario"><button data-f="lb">Neutral</button><button data-f="nda">Tilted to NDA</button><button data-f="inc">Tilted to INC</button></div>
       <div class="seg" id="s336Lvl" role="group" aria-label="Level"><button data-f="ac">336 assembly seats</button><button data-f="pc">42 Lok Sabha seats</button></div>
     </div>
     <div class="twocol">
@@ -1192,30 +1192,39 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
   // ---------- 336 assembly seats from polling-station blocks ----------
   async function init336() {
     let S;
-    try { S = await fetch('blocks336.json').then(r => r.json()); }
+    try { S = await fetch('blocks336lb.json').then(r => r.json()); }
     catch (e) { document.getElementById('s336Map').innerHTML = '<p class="small">The polling-station data could not be loaded. Reload the page to try again.</p>'; return; }
-    const BL = S.blocks, NB = BL.length;
     const ELEC = 1.46;   // registered voters per NDA+INC vote in 2024: ~70% turnout, ~97% of votes to NDA or INC
     const lakh = v => (v / 1e5).toFixed(v < 1e6 ? 2 : 1) + ' lakh';
     const esc = t => String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-    const TOTB = BL.reduce((m, b) => m + b.nda + b.inc, 0);
-    let scen = 'neutral', lvl = 'ac';
-    // map
+    const TOTB = S.blocks.reduce((m, b) => m + b.nda + b.inc, 0);
+    let scen = 'lb', lvl = 'ac';
+    // map: one layer of blocks per geometry. 'lb' = the neutral map, built from whole panchayats, towns and wards (loaded first);
+    // 'main' = booth groups used by the NDA- and INC-tilted maps (loaded when one of them is first shown)
     const svg = el('svg', { viewBox: `0 0 ${S.W} ${S.H}`, class: 'main', role: 'img', 'aria-label': 'Karnataka polling-station blocks coloured by seat' });
-    const gBase = el('g', {}, svg), gSel = el('g', { class: 'selg' }, svg);
-    const paths = BL.map((b, i) => { const p = el('path', { d: b.d, class: 'ac' }, gBase); p.dataset.i = i; return p; });
     const box = document.getElementById('s336Map'); box.innerHTML = ''; box.appendChild(svg);
     const ACN = new Map(ACS.map(a => [a.id, a]));
-    // group of current ACs each block belongs to, per scenario
-    const GRP = {};
-    Object.entries(S.plans.groups || {}).forEach(([sc, gs]) => { const m = new Map(); gs.forEach(g => g.forEach(a => m.set(a, g))); GRP[sc] = m; });
-    const grpSeats = (sc, g) => { const ids = new Set(g); const s = new Set(); BL.forEach((b, i) => { if (ids.has(b.ac)) s.add(S.plans.acs[sc][i]); }); return s.size; };
+    function mkLayer(D) {
+      const g = el('g', {}, svg), gBase = el('g', {}, g), gSel = el('g', { class: 'selg' }, g);
+      const BL = D.blocks, paths = BL.map((b, i) => { const p = el('path', { d: b.d, class: 'ac' }, gBase); p.dataset.i = i; return p; });
+      const GRP = {};   // group of current ACs each block belongs to, per scenario
+      Object.entries(D.plans.groups || {}).forEach(([sc, gs]) => { const m = new Map(); gs.forEach(gr => gr.forEach(a => m.set(a, gr))); GRP[sc] = m; });
+      return { g, gBase, gSel, BL, paths, plans: D.plans, GRP, audit: D.audit };
+    }
+    const LY = { lb: mkLayer(S) };
+    let mainP = null;
+    const loadMain = () => mainP || (mainP = fetch('blocks336.json').then(r => r.json()).then(D => { LY.main = mkLayer(D); LY.main.g.style.display = 'none'; return LY.main; }).catch(e => { mainP = null; throw e; }));
+    // summary of a map without needing its geometry: the neutral map is analysed live, the tilted maps come precomputed
+    const stat = (sc, lv) => sc === 'lb' ? get('lb', lv) : S.others[sc][lv];
+    const lay = sc => sc === 'lb' ? LY.lb : LY.main, pk = sc => sc === 'lb' ? 'neutral' : sc;
+    const grpSeats = (sc, g) => { const L = lay(sc), ids = new Set(g); const s = new Set(); L.BL.forEach((b, i) => { if (ids.has(b.ac)) s.add(L.plans.acs[pk(sc)][i]); }); return s.size; };
 
     function seatsOf(sc, lv) {
-      const acp = S.plans.acs[sc];
-      return lv === 'ac' ? acp : acp.map(a => S.plans.pcs[sc][a]);
+      const L = lay(sc), acp = L.plans.acs[pk(sc)];
+      return lv === 'ac' ? acp : acp.map(a => L.plans.pcs[pk(sc)][a]);
     }
     function an336(sc, lv) {
+      const BL = lay(sc).BL;
       const plan = seatsOf(sc, lv); const K = Math.max(...plan) + 1;
       const st = Array.from({ length: K }, (_, k) => ({ k, nda: 0, inc: 0, n: 0, sx: 0, sy: 0, x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, from: new Map(), dist: new Map() }));
       plan.forEach((k, i) => { const b = BL[i], s = st[k], v = b.nda + b.inc, a = ACN.get(b.ac);
@@ -1252,22 +1261,22 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
     // ---- selection ----
     let pick = null;
     function applyPick() {
-      const A = get(scen, lvl);
+      const A = get(scen, lvl), L = lay(scen), PC = L.plans.pcs[pk(scen)];
       svg.classList.toggle('dim', pick !== null);
-      paths.forEach((p, i) => { const on = pick !== null && A.plan[i] === pick; p.classList.toggle('hl', on);
-        if (on && p.parentNode !== gSel) gSel.appendChild(p); else if (!on && p.parentNode !== gBase) gBase.appendChild(p); });
+      L.paths.forEach((p, i) => { const on = pick !== null && A.plan[i] === pick; p.classList.toggle('hl', on);
+        if (on && p.parentNode !== L.gSel) L.gSel.appendChild(p); else if (!on && p.parentNode !== L.gBase) L.gBase.appendChild(p); });
       const card = document.getElementById('s336Pick');
       document.querySelectorAll('#s336List tr[data-k]').forEach(r => r.classList.toggle('on', +r.dataset.k === pick));
       if (pick === null) { card.innerHTML = '<p class="small">No seat selected. Click a seat on the map or in the list below.</p>'; return; }
       const s = A.st[pick];
       let extra;
       if (lvl === 'ac') {
-        const P = get(scen, 'pc'), ps = P.st[S.plans.pcs[scen][pick]];
-        const g = GRP[scen] && GRP[scen].get(s.fromList[0].key);
+        const P = get(scen, 'pc'), ps = P.st[PC[pick]];
+        const g = L.GRP[pk(scen)] && L.GRP[pk(scen)].get(s.fromList[0].key);
         extra = `<span>Part of Lok Sabha seat <b>#${ps.no} ${esc(ps.name)}</b>.</span>` +
           (g ? `<span>Carved from the group ${g.map(a => esc(ACN.get(a) ? ACN.get(a).name : a)).join(' + ')}, which was split into ${grpSeats(scen, g)} new seats.</span>` : '');
       } else {
-        const Aac = get(scen, 'ac'), kids = Aac.st.filter(x => S.plans.pcs[scen][x.k] === pick).sort((a, b) => a.no - b.no);
+        const Aac = get(scen, 'ac'), kids = Aac.st.filter(x => PC[x.k] === pick).sort((a, b) => a.no - b.no);
         extra = `<span>Assembly seats (${kids.length}): ${kids.map(x => `#${x.no} ${esc(x.name)}`).join(', ')}.</span>`;
       }
       card.innerHTML = `<h4>#${s.no} ${esc(s.name)} <span class="small">· ${lvl === 'ac' ? 'assembly' : 'Lok Sabha'} seat</span></h4>
@@ -1284,10 +1293,10 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
     });
     svg.addEventListener('pointermove', ev => {
       const t = ev.target; if (!t.classList || !t.classList.contains('ac')) { hideTip(); return; }
-      const i = +t.dataset.i, b = BL[i], A = get(scen, lvl), s = A.st[A.plan[i]];
+      const i = +t.dataset.i, b = lay(scen).BL[i], A = get(scen, lvl), s = A.st[A.plan[i]];
       showTip(ev, `<b>#${s.no} ${esc(s.name)}</b> <span class="mono">${lvl === 'ac' ? 'assembly' : 'Lok Sabha'}</span><br>
         <b>${s.win.toUpperCase()}</b> by ${pct(s.margin)} · NDA ${pct(s.share)}<br><span class="mono">≈ ${lakh(s.elec)} voters</span>
-        <hr style="border:0;border-top:1px solid currentColor;opacity:.3;margin:6px 0"><span class="small">Block of ${b.booths} booths in today's ${esc(ACN.get(b.ac) ? ACN.get(b.ac).name : 'AC ' + b.ac)}. Click to select the seat.</span>`);
+        <hr style="border:0;border-top:1px solid currentColor;opacity:.3;margin:6px 0"><span class="small">${scen === 'lb' ? 'Panchayat, town or ward piece' : 'Block'} of ${b.booths} booths in today's ${esc(ACN.get(b.ac) ? ACN.get(b.ac).name : 'AC ' + b.ac)}. Click to select the seat.</span>`);
     });
     svg.addEventListener('pointerleave', hideTip);
     document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && pick !== null) setPick(null); });
@@ -1300,21 +1309,23 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
       let rows = A.st.filter(s => !q || (s.name + ' ' + s.districts.join(' ') + ' ' + s.fromList.map(f => f.name).join(' ')).toLowerCase().includes(q));
       const by = { no: (a, b) => a.no - b.no, nda: (a, b) => b.share - a.share, margin: (a, b) => a.margin - b.margin, votes: (a, b) => b.tot - a.tot }[sortSel.value];
       rows.sort(by);
-      const nm = { neutral: 'neutral map', nda: 'map tilted to NDA', inc: 'map tilted to INC' }[scen];
+      const nm = { lb: 'neutral map', nda: 'map tilted to NDA', inc: 'map tilted to INC' }[scen];
+      const PC = lay(scen).plans.pcs[pk(scen)];
       document.getElementById('s336ListTitle').textContent = `${A.K} ${lvl === 'ac' ? 'assembly' : 'Lok Sabha'} seats · ${nm}`;
       document.getElementById('s336Count').textContent = q ? `${rows.length} of ${A.K} shown` : `Average ≈ ${lakh(TOTB * ELEC / A.K)} voters per seat`;
       document.getElementById('s336List').innerHTML = `<thead><tr><th>No.</th><th>Seat</th><th>District</th><th>${lvl === 'ac' ? 'Made from today\'s constituencies' : 'Made from today\'s Lok Sabha seats'}</th><th class="num">Votes</th><th class="num">≈ Electors</th><th class="num">NDA %</th><th class="num">Result</th>${lvl === 'ac' ? '<th>Lok Sabha seat</th>' : ''}</tr></thead><tbody>` +
         rows.map(s => `<tr data-k="${s.k}" tabindex="0"${s.k === pick ? ' class="on"' : ''}><td class="num">${s.no}</td><td>${esc(s.name)}</td><td>${esc(s.districts.join(', '))}</td>
           <td class="from">${s.fromList.map(f => `${esc(f.name)} ${pct(f.f, 0)}`).join(', ')}</td><td class="num">${lakh(s.tot)}</td><td class="num">${lakh(s.elec)}</td><td class="num">${pct(s.share)}</td>
-          <td class="num"><span class="w-${s.win}">${s.win === 'nda' ? 'NDA' : 'INC'}</span> +${(100 * s.margin).toFixed(1)}</td>${lvl === 'ac' ? `<td>${(ps => `#${ps.no} ${esc(ps.name)}`)(P.st[S.plans.pcs[scen][s.k]])}</td>` : ''}</tr>`).join('') + '</tbody>';
+          <td class="num"><span class="w-${s.win}">${s.win === 'nda' ? 'NDA' : 'INC'}</span> +${(100 * s.margin).toFixed(1)}</td>${lvl === 'ac' ? `<td>${(ps => `#${ps.no} ${esc(ps.name)}`)(P.st[PC[s.k]])}</td>` : ''}</tr>`).join('') + '</tbody>';
     }
     document.getElementById('s336List').addEventListener('click', ev => { const r = ev.target.closest('tr[data-k]'); if (r) { setPick(+r.dataset.k, true); document.getElementById('s336Map').scrollIntoView({ block: 'center', behavior: 'smooth' }); } });
     document.getElementById('s336List').addEventListener('keydown', ev => { const r = ev.target.closest('tr[data-k]'); if (r && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); setPick(+r.dataset.k, true); } });
     findBox.addEventListener('input', renderList); sortSel.addEventListener('change', renderList);
 
     function render() {
-      const A = get(scen, lvl);
-      paths.forEach((p, i) => { const k = A.plan[i]; p.style.fill = `var(--${A.st[k].win}-${A.tone[k] + 1})`; });
+      const A = get(scen, lvl), L = lay(scen);
+      Object.values(LY).forEach(x => { x.g.style.display = x === L ? '' : 'none'; });
+      L.paths.forEach((p, i) => { const k = A.plan[i]; p.style.fill = `var(--${A.st[k].win}-${A.tone[k] + 1})`; });
       pick = null; applyPick(); renderList();
       const ref = lvl === 'ac'
         ? `Today's 224 seats: NDA led in ${ACS.filter(a => a.nda > a.inc).length}, INC in ${ACS.filter(a => a.inc > a.nda).length}`
@@ -1324,9 +1335,9 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
         <div><span class="n inc">${A.nI}</span><span class="lbl">INC of ${A.K}</span></div>
         <div><span class="lbl" style="max-width:16em">${ref}</span></div>`;
     }
-    // table + text
-    const sc3 = ['neutral', 'nda', 'inc'], nm = { neutral: 'Neutral', nda: 'Tilted to NDA', inc: 'Tilted to INC' };
-    const R = Object.fromEntries(sc3.map(s => [s, { ac: get(s, 'ac'), pc: get(s, 'pc') }]));
+    // table + text (tilted maps from precomputed summaries, so their geometry can load later)
+    const sc3 = ['lb', 'nda', 'inc'], nm = { lb: 'Neutral <span class="small">(panchayats kept whole)</span>', nda: 'Tilted to NDA', inc: 'Tilted to INC' };
+    const R = Object.fromEntries(sc3.map(s => [s, { ac: stat(s, 'ac'), pc: stat(s, 'pc') }]));
     document.getElementById('s336Table').innerHTML = `
       <thead><tr><th>Scenario</th><th class="num">Assembly (336)</th><th class="num">Assembly eff. gap</th><th class="num">Lok Sabha (42)</th><th class="num">LS eff. gap</th></tr></thead>
       <tbody>
@@ -1334,21 +1345,31 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
         ${sc3.map(s => `<tr><td>${nm[s]}</td><td class="num">${R[s].ac.nN}–${R[s].ac.nI}</td><td class="num">${pct(Math.abs(R[s].ac.eg))} → ${R[s].ac.eg > 0 ? 'INC' : 'NDA'}</td><td class="num">${R[s].pc.nN}–${R[s].pc.nI}</td><td class="num">${pct(Math.abs(R[s].pc.eg))} → ${R[s].pc.eg > 0 ? 'INC' : 'NDA'}</td></tr>`).join('')}
         <tr><td class="small">For comparison: 42 seats from today's 224 (NDA max / INC max)</td><td class="num">—</td><td class="num">—</td><td class="num small">${analyse(plans.ndaC).nN}–${analyse(plans.ndaC).nI} / ${analyse(plans.incC).nN}–${analyse(plans.incC).nI}</td><td class="num">—</td></tr>
       </tbody>`;
-    const n = R.neutral, d = R.nda, c = R.inc;
+    const n = R.lb, d = R.nda, c = R.inc, o = S.others.neutral.ac, au = S.audit || {};
     const pcN = analyse(plans.ndaC).nN, pcI = analyse(plans.incC).nI;
-    const gsum = sc => { const gs = (S.plans.groups || {})[sc] || []; const c = [1, 2, 3].map(k => gs.filter(g => g.length === k).length); const xd = gs.filter(g => new Set(g.map(a => ACN.get(a) && ACN.get(a).district)).size > 1).length;
+    const gsum = gs => { const c = [1, 2, 3].map(k => gs.filter(g => g.length === k).length); const xd = gs.filter(g => new Set(g.map(a => ACN.get(a) && ACN.get(a).district)).size > 1).length;
       return `${gs.length} groups (${c[0]} single, ${c[1]} pairs, ${c[2]} triples${xd ? `; ${xd} cross a district line because no within-district split fits` : '; none crosses a district line'})`; };
-    const gtext = S.plans.groups ? `<p><b>How the groups were chosen.</b> Neutral map: ${gsum('neutral')}, chosen for short boundaries. NDA-tilted: ${gsum('nda')}. INC-tilted: ${gsum('inc')}. Click a seat to see which current constituencies were grouped to make it.</p>` : '';
+    const gtext = `<p><b>How the groups were chosen.</b> Neutral map: ${gsum(S.plans.groups.neutral)}, chosen for short boundaries. NDA-tilted: ${gsum(S.others.nda.groups)}. INC-tilted: ${gsum(S.others.inc.groups)}. Click a seat to see which current constituencies were grouped to make it.</p>`;
     const avg = k => lakh(TOTB * ELEC / k);
     const sizes = `<p><b>How big the seats are.</b> Karnataka cast about ${(TOTB / 1e7).toFixed(2)} crore NDA + INC votes in 2024, from roughly ${(TOTB * ELEC / 1e7).toFixed(1)} crore registered voters. Spread evenly, that is about ${avg(224)} voters for each of today's 224 assembly seats and ${avg(336)} for each of 336 new ones; about ${avg(28)} for each of today's 28 Lok Sabha seats and ${avg(42)} for each of 42. The seat-by-seat list below gives the figure for every new seat. The real Delimitation Commission sizes seats by census population, not voters, so its seats would differ somewhat.</p>`;
     const parties = `<p class="small"><b>Who "NDA" and "INC" stand for.</b> NDA is BJP plus JD(S). INC stands for Congress and any allies it backs: in Karnataka, Congress fought all 28 Lok Sabha seats in 2024 itself, but in the 2023 assembly election it supported an ally, the Sarvodaya Karnataka Paksha, in Melukote. About 3% of 2024 votes went to other parties and independents. They are left out here, because none of them led a single assembly segment in 2024. In a real assembly election a few seats usually go elsewhere: in 2023, 4 of 224 went to independents and smaller parties. So some seats this page counts for NDA or INC could in practice go to an independent or a local party.</p>`;
+    const gp = au.gp_clear != null
+      ? `It clearly splits ${au.gp_clear} of Karnataka's roughly ${fmtIN(au.gp_total)} gram panchayats (${pct(au.gp_clear / au.gp_total)}) and ${au.town_clear} of ${au.town_total} small towns, about as few as today's 224-seat map, which splits about 110 panchayats (2%) and whose lines it inherits. So panchayats are not fully protected today either.`
+      : '';
     document.getElementById('s336Text').innerHTML = gtext + sizes + parties + `
       <p><b>Assembly.</b> With the same 2024 votes, a neutral 336-seat map gives NDA ${n.ac.nN} seats and INC ${n.ac.nI}. Drawn for NDA, it gives NDA ${d.ac.nN} (${d.ac.nN - n.ac.nN >= 0 ? '+' : ''}${d.ac.nN - n.ac.nN}). Drawn for INC, it gives INC ${c.ac.nI} (${c.ac.nI - n.ac.nI >= 0 ? '+' : ''}${c.ac.nI - n.ac.nI}). The swing between the two tilted maps is ${d.ac.nN - c.ac.nN} assembly seats, or ${pct((d.ac.nN - c.ac.nN) / 336, 0)} of the house.</p>
       <p><b>Lok Sabha, built on top.</b> Because each Lok Sabha seat must contain 8 whole assembly seats, whoever draws the assembly map also shapes the Lok Sabha map. The NDA-tilted version gives NDA ${d.pc.nN} of 42 Lok Sabha seats and the INC-tilted version gives INC ${c.pc.nI}. Built from today's 224 constituencies, the most each side could get was NDA ${pcN} and INC ${pcI}. ${d.pc.nN >= pcN - 1 || c.pc.nI >= pcI - 1 ? 'So even when new assembly seats may only be carved out of neighbouring constituencies within a district, the Lok Sabha tilt reaches about the same ceiling as an unrestricted redraw.' : 'Here the neighbour rule does hold the Lok Sabha tilt below the unrestricted ceiling.'}</p>
       <p class="small"><b>Read with care.</b> Booth boundaries are real, from the Karnataka State Remote Sensing Applications Centre via an open scrape (2022). Booth-level results are not used: each 2024 constituency's votes are spread evenly over its booths. Real booth results vary from street to street, which would let a mapmaker tilt the map more precisely than shown here. 2024 Lok Sabha votes stand in for an assembly election.</p>
-      <p class="small"><b>Panchayats and towns.</b> These seats are built from small groups of polling booths, not from whole villages or towns, so some local bodies end up divided. Checked against official gram panchayat boundaries, the neutral map clearly splits about 540 of Karnataka's roughly 5,940 gram panchayats (9%), and the tilted maps about 570 (INC-leaning) and 590 (NDA-leaning), or about 10%. Most are cut in two; only 7–9 per map end up in three seats. About 70–80 small towns are split as well. A real commission would try to keep these whole. Today's 224-seat map, put through the same test, splits about 110 (2%), so panchayats are not fully protected now either. (A panchayat counts as split when at least a tenth of its booths fall in another seat.) Splitting panchayats has happened in practice: after Assam's 2023 redraw, Baghbar gaon panchayat in Barpeta district, with ten villages, was cited in Parliament as falling in three assembly seats and two Lok Sabha seats.</p>`;
+      <p class="small"><b>Panchayats and towns.</b> The neutral map is built from whole gram panchayats, whole small towns and, in bigger towns and cities, whole wards. A few very large wards and towns are cut into pieces to keep seats within ±10% of the average. ${gp} The two tilted maps are built from small groups of polling booths instead, and split about 570 (INC-leaning) and 590 (NDA-leaning) panchayats, about 10%, and 70–80 small towns. That freedom is part of the manipulation. A neutral map drawn the same way as the tilted maps gives almost the same result (NDA ${o.nN}, INC ${o.nI}) but splits about 540 panchayats, so keeping panchayats whole does not change the neutral outcome. (A panchayat counts as split when at least a tenth of its booths fall in another seat.) Splitting panchayats has happened in practice: after Assam's 2023 redraw, Baghbar gaon panchayat in Barpeta district, with ten villages, was cited in Parliament as falling in three assembly seats and two Lok Sabha seats.</p>`;
 
-    segToggle('s336Scen', 'neutral', v => { scen = v; render(); });
+    // the tilted maps use another (booth-group) geometry: load it the first time one of them is shown
+    segToggle('s336Scen', 'lb', async v => {
+      if (v !== 'lb') {
+        try { await loadMain(); }
+        catch (e) { box.insertAdjacentHTML('beforeend', '<p class="small">This map could not be loaded. Reload the page to try again.</p>'); document.querySelector('#s336Scen button[data-f="lb"]').click(); return; }
+      }
+      scen = v; render();
+    });
     segToggle('s336Lvl', 'ac', v => { lvl = v; render(); });
   }
   document.getElementById('editBtn').addEventListener('click', () => editing ? stopEdit() : startEdit());
