@@ -2,10 +2,11 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Same 2024 Lok Sabha votes, different boundaries: how redrawing Karnataka's 28 or 42 seats can tilt the result either way.">
+<meta name="description" content="Same 2024 Lok Sabha votes, different boundaries: how redrawing Karnataka's 28 or 42 Lok Sabha seats, and 336 assembly seats, can tilt the result either way.">
 <style>body{margin:0}[hidden]{display:none!important}</style>
 
 <title>Redrawing Karnataka</title>
+<meta name="claude:search" content="An interactive explainer showing how redrawing Karnataka's constituency boundaries after delimitation can change election results with the same votes. Readers compare neutral and tilted maps for 28 and 42 Lok Sabha seats and 336 assembly seats, with fairness measures and seat-by-seat lists. A gerrymandering demonstration using 2024 Lok Sabha results.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
@@ -279,6 +280,28 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
     <div class="minigrid" id="cmpGrid"></div>
     <div class="card" style="overflow-x:auto"><table class="tbl wide" id="cmpTable"></table></div>
     <p class="small" id="cmpNote"></p>
+  </section>
+
+  <section id="s336">
+    <span class="eyebrow">Assembly seats too · 224 → 336</span>
+    <h2>Redrawing the assembly as well</h2>
+    <p>The bill also enlarges every state assembly by 50%, so Karnataka's 224 assembly constituencies become 336, and each Lok Sabha seat must be built from whole assembly seats. This simulation redraws both levels from real polling-station boundaries: first 336 assembly seats, then 42 Lok Sabha seats of 8 assembly seats each.</p>
+    <p><b>The rule used here keeps the map tied to today's geography.</b> A new seat can only be made by grouping one to three <em>neighbouring</em> current constituencies and splitting that area into new seats, for example 2 neighbours into 3 seats or 3 into 5 (or 1 into 2 where it is large enough). Polling stations never move between groups. No new seat may sit inside another seat like an enclave. Groups stay inside one district wherever the numbers allow, so new assembly seats keep to district lines; Lok Sabha seats may combine assembly seats from two districts, as they do today. Even so, the mapmaker still chooses which neighbours to group and where the split lines run, and that turns out to be enough.</p>
+    <div class="controls">
+      <div class="seg" id="s336Scen" role="group" aria-label="Scenario"><button data-f="neutral">Neutral</button><button data-f="nda">Tilted to NDA</button><button data-f="inc">Tilted to INC</button></div>
+      <div class="seg" id="s336Lvl" role="group" aria-label="Level"><button data-f="ac">336 assembly seats</button><button data-f="pc">42 Lok Sabha seats</button></div>
+    </div>
+    <div class="twocol">
+      <div class="card" style="display:grid;gap:10px">
+        <div class="score" id="s336Score"></div>
+        <div class="mapbox" id="s336Map"><p class="small">Loading polling-station blocks…</p></div>
+        <div class="legend"><span><i style="background:var(--nda-3)"></i>NDA seat</span><span><i style="background:var(--inc-3)"></i>INC seat</span><span>Each shade is one seat. Hover a block for details.</span></div>
+      </div>
+      <div style="display:grid;gap:12px;align-content:start">
+        <div class="card" style="overflow-x:auto"><table class="tbl wide" id="s336Table"></table></div>
+        <div id="s336Text" style="display:grid;gap:10px"></div>
+      </div>
+    </div>
   </section>
 
   <section>
@@ -751,7 +774,7 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
   }
   function segToggle(id, initial, onChange) {
     const box = document.getElementById(id);
-    const set = v => { box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === String(v))); onChange(+v); };
+    const set = v => { box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === String(v))); onChange(isNaN(+v) ? v : +v); };
     box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => set(b.dataset.f)));
     set(initial);
   }
@@ -1118,6 +1141,95 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
   ['anFmt', 'anDir'].forEach(id => document.getElementById(id).addEventListener('change', anatomy));
   segToggle('incFmt', 42, incSection);
   segToggle('cmpFmt', 42, compareSection);
+  init336();
+
+  // ---------- 336 assembly seats from polling-station blocks ----------
+  async function init336() {
+    let S;
+    try { S = await fetch('blocks336.json').then(r => r.json()); }
+    catch (e) { document.getElementById('s336Map').innerHTML = '<p class="small">The polling-station data could not be loaded. Reload the page to try again.</p>'; return; }
+    const BL = S.blocks, NB = BL.length;
+    const TOTB = BL.reduce((m, b) => m + b.nda + b.inc, 0);
+    let scen = 'neutral', lvl = 'ac';
+    // map
+    const svg = el('svg', { viewBox: `0 0 ${S.W} ${S.H}`, class: 'main', role: 'img', 'aria-label': 'Karnataka polling-station blocks coloured by seat' });
+    const paths = BL.map((b, i) => { const p = el('path', { d: b.d, class: 'ac' }, svg); p.dataset.i = i; return p; });
+    const box = document.getElementById('s336Map'); box.innerHTML = ''; box.appendChild(svg);
+    const ACN = new Map(ACS.map(a => [a.id, a]));
+    // group of current ACs each block belongs to, per scenario
+    const GRP = {};
+    Object.entries(S.plans.groups || {}).forEach(([sc, gs]) => { const m = new Map(); gs.forEach(g => g.forEach(a => m.set(a, g))); GRP[sc] = m; });
+    const grpSeats = (sc, g) => { const ids = new Set(g); const s = new Set(); BL.forEach((b, i) => { if (ids.has(b.ac)) s.add(S.plans.acs[sc][i]); }); return s.size; };
+
+    function seatsOf(sc, lv) {
+      const acp = S.plans.acs[sc];
+      return lv === 'ac' ? acp : acp.map(a => S.plans.pcs[sc][a]);
+    }
+    function an336(sc, lv) {
+      const plan = seatsOf(sc, lv); const K = Math.max(...plan) + 1;
+      const st = Array.from({ length: K }, () => ({ nda: 0, inc: 0, n: 0 }));
+      plan.forEach((k, i) => { st[k].nda += BL[i].nda; st[k].inc += BL[i].inc; st[k].n++; });
+      let wN = 0, wI = 0;
+      st.forEach(s => { s.tot = s.nda + s.inc; s.win = s.nda > s.inc ? 'nda' : 'inc'; s.share = s.nda / s.tot; s.margin = Math.abs(s.nda - s.inc) / s.tot;
+        const h = s.tot / 2; if (s.win === 'nda') { wN += s.nda - h; wI += s.inc; } else { wI += s.inc - h; wN += s.nda; } });
+      // tones
+      const nb = st.map(() => new Set());
+      plan.forEach((k, i) => BL[i].adj.forEach(j => { if (plan[j] !== k) nb[k].add(plan[j]); }));
+      const tone = new Array(K).fill(-1);
+      [...st.keys()].sort((a, b) => nb[b].size - nb[a].size).forEach(k => {
+        const used = new Set([...nb[k]].filter(t => st[t].win === st[k].win).map(t => tone[t]));
+        let t = 0; while (used.has(t) && t < 3) t++; tone[k] = t;
+      });
+      const nN = st.filter(s => s.win === 'nda').length;
+      return { plan, st, K, tone, nN, nI: K - nN, eg: (wN - wI) / TOTB, narrow: st.filter(s => s.margin < 0.05).length };
+    }
+    const cache = {};
+    const get = (sc, lv) => cache[sc + lv] || (cache[sc + lv] = an336(sc, lv));
+
+    function render() {
+      const A = get(scen, lvl);
+      paths.forEach((p, i) => { const k = A.plan[i]; p.style.fill = `var(--${A.st[k].win}-${A.tone[k] + 1})`; });
+      const ref = lvl === 'ac'
+        ? `Today's 224 seats: NDA led in ${ACS.filter(a => a.nda > a.inc).length}, INC in ${ACS.filter(a => a.inc > a.nda).length}`
+        : `Earlier 42-seat maps from today's 224 seats: neutral ${analyse(plans.neutral).nN}–${analyse(plans.neutral).nI}`;
+      document.getElementById('s336Score').innerHTML = `
+        <div><span class="n nda">${A.nN}</span><span class="lbl">NDA of ${A.K}</span></div>
+        <div><span class="n inc">${A.nI}</span><span class="lbl">INC of ${A.K}</span></div>
+        <div><span class="lbl" style="max-width:16em">${ref}</span></div>`;
+    }
+    svg.addEventListener('pointermove', ev => {
+      const t = ev.target; if (!t.classList || !t.classList.contains('ac')) { hideTip(); return; }
+      const i = +t.dataset.i, b = BL[i], A = get(scen, lvl), s = A.st[A.plan[i]], old = ACN.get(b.ac);
+      showTip(ev, `<b>Block in ${old ? old.name : 'AC ' + b.ac}</b> <span class="mono">${b.booths} booths</span><br>
+        <span class="mono">NDA ${fmtIN(b.nda)} · INC ${fmtIN(b.inc)}</span><hr style="border:0;border-top:1px solid currentColor;opacity:.3;margin:6px 0">
+        ${lvl === 'ac' ? 'Assembly' : 'Lok Sabha'} seat: <b>${s.win.toUpperCase()}</b> by ${pct(s.margin)}<br><span class="mono">${s.n} blocks · NDA ${pct(s.share)}</span>${(() => { const g = GRP[scen] && GRP[scen].get(b.ac); if (!g) return '';
+          return `<hr style="border:0;border-top:1px solid currentColor;opacity:.3;margin:6px 0">Grouped: ${g.map(a => ACN.get(a) ? ACN.get(a).name : a).join(' + ')} → ${grpSeats(scen, g)} new seats`; })()}`);
+    });
+    svg.addEventListener('pointerleave', hideTip);
+
+    // table + text
+    const sc3 = ['neutral', 'nda', 'inc'], nm = { neutral: 'Neutral', nda: 'Tilted to NDA', inc: 'Tilted to INC' };
+    const R = Object.fromEntries(sc3.map(s => [s, { ac: get(s, 'ac'), pc: get(s, 'pc') }]));
+    document.getElementById('s336Table').innerHTML = `
+      <thead><tr><th>Scenario</th><th class="num">Assembly (336)</th><th class="num">Assembly eff. gap</th><th class="num">Lok Sabha (42)</th><th class="num">LS eff. gap</th></tr></thead>
+      <tbody>
+        <tr><td>Today · 224 seats / 28 seats</td><td class="num">${ACS.filter(a => a.nda > a.inc).length}–${ACS.filter(a => a.inc > a.nda).length} of 224</td><td class="num">—</td><td class="num">${analyse(plans.current).nN}–${analyse(plans.current).nI} of 28</td><td class="num">${pct(Math.abs(analyse(plans.current).eg))} → NDA</td></tr>
+        ${sc3.map(s => `<tr><td>${nm[s]}</td><td class="num">${R[s].ac.nN}–${R[s].ac.nI}</td><td class="num">${pct(Math.abs(R[s].ac.eg))} → ${R[s].ac.eg > 0 ? 'INC' : 'NDA'}</td><td class="num">${R[s].pc.nN}–${R[s].pc.nI}</td><td class="num">${pct(Math.abs(R[s].pc.eg))} → ${R[s].pc.eg > 0 ? 'INC' : 'NDA'}</td></tr>`).join('')}
+        <tr><td class="small">For comparison: 42 seats from today's 224 (NDA max / INC max)</td><td class="num">—</td><td class="num">—</td><td class="num small">${analyse(plans.ndaC).nN}–${analyse(plans.ndaC).nI} / ${analyse(plans.incC).nN}–${analyse(plans.incC).nI}</td><td class="num">—</td></tr>
+      </tbody>`;
+    const n = R.neutral, d = R.nda, c = R.inc;
+    const pcN = analyse(plans.ndaC).nN, pcI = analyse(plans.incC).nI;
+    const gsum = sc => { const gs = (S.plans.groups || {})[sc] || []; const c = [1, 2, 3].map(k => gs.filter(g => g.length === k).length); const xd = gs.filter(g => new Set(g.map(a => ACN.get(a) && ACN.get(a).district)).size > 1).length;
+      return `${gs.length} groups (${c[0]} single, ${c[1]} pairs, ${c[2]} triples${xd ? `; ${xd} cross a district line because no within-district split fits` : '; none crosses a district line'})`; };
+    const gtext = S.plans.groups ? `<p><b>How the groups were chosen.</b> Neutral map: ${gsum('neutral')}, chosen for short boundaries. NDA-tilted: ${gsum('nda')}. INC-tilted: ${gsum('inc')}. Hover a block to see which current constituencies were grouped together.</p>` : '';
+    document.getElementById('s336Text').innerHTML = gtext + `
+      <p><b>Assembly.</b> With the same 2024 votes, a neutral 336-seat map gives NDA ${n.ac.nN} seats and INC ${n.ac.nI}. Drawn for NDA, it gives NDA ${d.ac.nN} (${d.ac.nN - n.ac.nN >= 0 ? '+' : ''}${d.ac.nN - n.ac.nN}). Drawn for INC, it gives INC ${c.ac.nI} (${c.ac.nI - n.ac.nI >= 0 ? '+' : ''}${c.ac.nI - n.ac.nI}). The swing between the two tilted maps is ${d.ac.nN - c.ac.nN} assembly seats, or ${pct((d.ac.nN - c.ac.nN) / 336, 0)} of the house.</p>
+      <p><b>Lok Sabha, built on top.</b> Because each Lok Sabha seat must contain 8 whole assembly seats, whoever draws the assembly map also shapes the Lok Sabha map. The NDA-tilted version gives NDA ${d.pc.nN} of 42 Lok Sabha seats and the INC-tilted version gives INC ${c.pc.nI}. Built from today's 224 constituencies, the most each side could get was NDA ${pcN} and INC ${pcI}. ${d.pc.nN >= pcN - 1 || c.pc.nI >= pcI - 1 ? 'So even when new assembly seats may only be carved out of neighbouring constituencies within a district, the Lok Sabha tilt reaches about the same ceiling as an unrestricted redraw.' : 'Here the neighbour rule does hold the Lok Sabha tilt below the unrestricted ceiling.'}</p>
+      <p class="small"><b>Read with care.</b> Booth boundaries are real, from the Karnataka State Remote Sensing Applications Centre via an open scrape (2022). Booth-level results are not used: each 2024 constituency's votes are spread evenly over its booths. Real booth results vary from street to street, which would let a mapmaker tilt the map more precisely than shown here. 2024 Lok Sabha votes stand in for an assembly election.</p>`;
+
+    segToggle('s336Scen', 'neutral', v => { scen = v; render(); });
+    segToggle('s336Lvl', 'ac', v => { lvl = v; render(); });
+  }
   document.getElementById('editBtn').addEventListener('click', () => editing ? stopEdit() : startEdit());
   document.getElementById('resetBtn').addEventListener('click', () => { plans.custom = plans.neutral.slice(); B.selSeat = null; render(B); updateAll(); msg('Reset to the neutral map. Click a constituency to pick its seat.'); });
 })();
