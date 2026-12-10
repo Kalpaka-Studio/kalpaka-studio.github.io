@@ -467,3 +467,82 @@ button { font: inherit; color: inherit; }
 .tag.bot { background: var(--surface-2); color: var(--muted); }
 .tag.off { background: rgba(255, 106, 90, .18); color: var(--red-team); }
 .seat.dropped .av { opacity: .55; }
+
+/* ---------- 28 (4 seats) and Thani Pidi (3 seats) ---------- */
+.n4 .p1 { left: 89%; top: 50%; }
+.n4 .p2 { left: 50%; top: 8%; }
+.n4 .p3 { left: 11%; top: 50%; }
+.n4 .p2 .bubble { top: 6px; left: calc(50% + 26px); }
+.n4 .p3 .bubble { top: -10px; left: calc(50% + 12px); }
+.n4 .tslot.t1 { left: 67%; top: 50%; }
+.n4 .tslot.t2 { left: 50%; top: 29%; }
+.n4 .tslot.t3 { left: 33%; top: 50%; }
+.n3 .p1 { left: 84%; top: 22%; }
+.n3 .p2 { left: 16%; top: 22%; }
+.n3 .tslot.t1 { left: 64%; top: 40%; }
+.n3 .tslot.t2 { left: 36%; top: 40%; }
+.seat.teams .av { background: var(--surface-2); color: var(--text); }
+.lname.ts { color: var(--text); font-weight: 600; }
+.nrow.ts .ndot { background: var(--muted); }
+.dec-row.ts .dec-name { color: var(--text); }
+.ms.solo { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
+.ms.solo .sk { font-size: 12px; color: var(--muted); white-space: nowrap; padding: 2px 6px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); }
+.ms.solo .sk b { color: var(--text); font-size: 14px; }
+.ms.solo .sk.bid { border-color: var(--brass); }
+.ms.solo .jk-tally { font-style: normal; margin-left: 2px; }
+.brand-num.tp, .gc-mark.tp, .intro-mark.tp span { font-size: 26px; }
+
+/* The first screen: pick a game */
+.overlay.home { background: var(--bg); place-items: center; }
+.home { text-align: left; }
+.games { gap: 10px; margin: 14px 0; }
+.gamecard {
+  display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; cursor: pointer;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; color: var(--text);
+}
+.gamecard:hover, .gamecard:focus-visible { border-color: var(--brass); }
+.gc-mark {
+  flex: none; width: 54px; height: 47px; display: grid; place-items: center;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  background: radial-gradient(ellipse, var(--felt), var(--felt-deep));
+  font: 800 22px/1 var(--display); color: var(--brass); letter-spacing: -1px;
+}
+.gc-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.gc-text b { font: 700 17px/1.2 var(--display); }
+.gc-text span { font-size: 12.5px; color: var(--muted); }
+.gc-saved { font-style: normal; font-size: 11px; font-weight: 600; color: var(--brass); white-space: nowrap; }
+.backlink { display: block; margin: -6px 0 8px; text-decoration: none; }
+.rtabs { margin: 6px 0 4px; padding-left: 4px; flex-wrap: wrap; }
+.rtabs .segbtn { flex: 1; padding: 0 8px; }
+
+/* ---------- Quick reactions (online) ---------- */
+.saybtn {
+  position: absolute; left: 2%; bottom: 2%; z-index: 30; width: 40px; height: 40px; border-radius: 50%;
+  background: var(--surface); border: 1px solid var(--line); font-size: 19px; line-height: 1; cursor: pointer;
+  box-shadow: 0 2px 8px var(--shadow);
+}
+.reacts { position: absolute; inset: 0; pointer-events: none; z-index: 45; }
+/* A speech bubble by the sender's seat (same left/top as the seat). --dx: centred, or growing towards the
+   middle of the table for side seats; --dy: above the avatar, or below it for the seats along the top. */
+.react {
+  --dx: -50%; --dy: calc(-100% - 26px);
+  position: absolute; transform: translate(var(--dx), var(--dy)); max-width: 60%;
+  background: #fff; color: #17211c; font: 700 13px/1.2 var(--body); padding: 6px 10px; border-radius: 12px;
+  box-shadow: 0 4px 14px var(--shadow); white-space: nowrap; animation: reactIn .25s ease-out, reactOut .4s ease-in 3.6s forwards;
+}
+.react.face { font-size: 24px; line-height: 1; padding: 5px 8px; }
+.react::after {                              /* the tail, pointing at the seat */
+  content: ""; position: absolute; left: calc(50% - 6px); top: 100%;
+  border: 6px solid transparent; border-bottom: 0; border-top-color: #fff;
+}
+.react.p1, .react.p2 { --dx: calc(-100% + 22px); }
+.react.p4, .react.p5 { --dx: -22px; }
+.react.p1::after, .react.p2::after { left: auto; right: 16px; }
+.react.p4::after, .react.p5::after { left: 16px; }
+.react.p2, .react.p3, .react.p4 { --dy: 30px; }
+.react.p2::after, .react.p3::after, .react.p4::after { top: auto; bottom: 100%; border: 6px solid transparent; border-top: 0; border-bottom-color: #fff; }
+@keyframes reactIn { from { opacity: 0; scale: .6; } }
+@keyframes reactOut { to { opacity: 0; } }
+.box.say .saygrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.box.say .sayfaces { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+.box.say .sayfaces .btn { font-size: 24px; padding: 6px 12px; }
