@@ -1,6 +1,6 @@
 'use strict';
 /* =========================================================================
-   Nayum Puliyum — the screen: title, game setup, the board, menus, and the computer's turns.
+   Nayum Puliyum (also known as Aadu Puli Attam) — the screen: title, game setup, the board, menus, and the computer's turns.
    The rules and the computer player live in engine.js (loaded first, as `E`).
    Modes: 'cpu' (you against the computer, as Puli or Naya) and '2p' (two players taking turns on one phone).
    ========================================================================= */
@@ -8,7 +8,7 @@
 // The one version for the web link and the Android/iOS app (shown on the title screen).
 // android/app/build.gradle and scripts/deploy-web.ps1 read `name` and `build` from this line, so keep its shape.
 // Bump `build` on every publish; bump `name` for each release (1.0.2 -> 1.0.3 for fixes, 1.1.0 for features).
-const APP_VERSION = { name: '0.2.1', build: 3, date: '6 Dec 2026', note: 'Computer levels equally hard whether it plays Puli or Naya' };
+const APP_VERSION = { name: '0.3.0', build: 4, date: '6 Dec 2026', note: 'One cut per turn; also known as Aadu Puli Attam' };
 const SAVE_KEY = 'nayumpuliyum.save';
 const SETTINGS_KEY = 'nayumpuliyum.settings';
 
@@ -19,7 +19,7 @@ const $ = sel => document.querySelector(sel);
 
 const SIDE = { P: 'Puli', N: 'Naya' };
 const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
-const BOT_PAUSE = 450, BOT_STEP = 560;   // ms before the computer moves, and between the jumps of a multi-cut
+const BOT_PAUSE = 450, BOT_STEP = 560;   // ms before the computer moves, and between its actions if a turn has several
 
 // Choices on the setup screen, kept per device.
 const SETTINGS = { side: 'P', level: 'medium', forcedCut: false };
@@ -103,7 +103,8 @@ function titleHTML() {
   return `<div class="app center title-screen">
     <div class="hero">${head('P', 'hero-head')}${head('N', 'hero-head')}</div>
     <h1>Nayum Puliyum</h1>
-    <p class="ml" lang="ml">15 നായും 3 പുലിയും</p>
+    <p class="aka">also known as <b>Aadu Puli Attam</b></p>
+    <p class="ml"><span lang="ml">നായും പുലിയും</span> · <span lang="ta">ஆடு புலி ஆட்டம்</span></p>
     <p class="tag">Three leopards, fifteen dogs. Cut them all, or trap them all.</p>
     <div class="stack">
       ${saved ? `<button class="btn primary" data-a="continue">Continue game<small>${esc(savedLabel)}</small></button>` : ''}
@@ -136,7 +137,7 @@ function setupHTML() {
     ` : `<p class="tag">Pass the phone after each turn. The Puli player starts.</p>`}
     <p class="label">Cutting</p>
     ${seg('cut', [['free', 'Optional'], ['forced', 'Compulsory']], SETTINGS.forcedCut ? 'forced' : 'free')}
-    <p class="hint">${SETTINGS.forcedCut ? 'A Puli that can cut must cut, and must keep cutting while it can.' : 'A Puli may cut or just move, and may stop after any cut.'}</p>
+    <p class="hint">${SETTINGS.forcedCut ? 'A Puli that can cut must cut. One cut per turn.' : 'A Puli may cut or just move. One cut per turn.'}</p>
     <div class="stack">
       <button class="btn primary" data-a="start">Start</button>
       <button class="btn ghost" data-a="title">Back</button>
@@ -312,12 +313,13 @@ function overlayHTML() {
 }
 
 const RULES_HTML = `<div class="rules">
+  <p class="hint">Nayum Puliyum (dogs and leopards) is also played as Aadu Puli Attam (goats and tigers).</p>
   <p><b>The board</b> has 23 points joined by lines. Pieces move along a line, one step to the next empty point.</p>
   <p><b>Placing.</b> The Puli player starts. Each turn, a player puts one piece on any empty point: 3 Puli and 15 Naya.
      Once all 3 Puli are down they start moving and cutting, even while the Naya are still being placed.
      The Naya move only after all 15 are down.</p>
   <p><b>Cutting.</b> A Puli cuts a Naya by jumping over it in a straight line, onto the empty point just past it.
-     If it can cut again from there, it may keep going in the same turn. Whether cutting is optional or compulsory is chosen when the game starts.</p>
+     Only one Naya can be cut per turn. A Puli cannot jump over another Puli. Whether cutting is optional or compulsory is chosen when the game starts.</p>
   <p><b>Under attack.</b> A Naya that a Puli could cut right now (red ring) cannot move. Save it by putting another Naya on the point the Puli would land on.</p>
   <p><b>Winning.</b> The Naya win by blocking all 3 Puli so none can move. The Puli win by cutting all 15 Naya.</p>
   <p><b>Also.</b> If no Naya can move, skip the turn. Either player may surrender. The same position three times is a draw.</p>

@@ -1,6 +1,6 @@
 'use strict';
 /* =========================================================================
-   Nayum Puliyum — the rules: board, legal moves, cutting, win checks and the computer player.
+   Nayum Puliyum (Aadu Puli Attam) — the rules: board, legal moves, cutting, win checks and the computer player.
    No DOM here, so the same file runs in the browser, in tests, and later on the online server.
 
    Board: 23 points. A is the top point; 4 lines slope down from it through rows B, C, D to row E.
@@ -14,21 +14,20 @@
 
    Point numbers: A = 0, B1..B6 = 1..6, C1..C6 = 7..12, D1..D6 = 13..18, E2..E5 = 19..22.
 
-   Rules:
-   - 3 Puli, 15 Naya. The Puli side starts. Each turn a side places one piece until its pieces are all down
-     (Puli: 3, Naya: 15). The Puli start moving as soon as all 3 are down, while the Naya are still being placed.
-     The Naya move only after all 15 are down.
+   Rules (Nayum Puliyum, also known as Aadu Puli Attam):
+   - 3 Puli, 15 Naya. The Puli side starts. Each turn a side places one piece on any empty point until its pieces are
+     all down (Puli: 3, Naya: 15). The Puli start moving as soon as all 3 are down, while the Naya are still being
+     placed. The Naya move only after all 15 are down.
    - A move is one step along a line to the next empty point.
-   - A Puli cuts a Naya by jumping over it, along a line, to the empty point just beyond. After a cut, the same
-     Puli may keep cutting in that turn. With `forced` on, a Puli must cut when it can and must keep cutting;
-     otherwise cutting is optional and the player may stop after any cut.
+   - A Puli cuts a Naya by jumping over it, along a line, to the empty point just beyond; it cannot jump a Puli.
+     One cut per turn (`multiCut` allows chains of cuts, but the game does not use it). With `forced` on, a Puli must
+     cut when it can; otherwise cutting is optional.
    - A Naya that a Puli could cut right now cannot move. It can only be saved by another Naya filling the landing point.
    - A Naya side with no legal move skips its turn.
-   - The Naya win when none of the 3 Puli can move. The Puli win when they have cut 	arget Naya (default: all 15).
+   - The Naya win when none of the 3 Puli can move. The Puli win when they have cut `target` Naya (default: all 15).
    - Either side may surrender. (Draw by repetition is decided by the screen, which keeps the history.)
-
    A state is plain JSON: { board[23] of null | 'P0'..'P2' | 'N0'..'N14', turn 'P'|'N', pPlaced, nPlaced, cut,
-   chain (point of the Puli in the middle of a multi-cut, or null), forced, over, last, ply }.
+   chain (point of the Puli in the middle of a multi-cut, or null), forced, multiCut, over, last, ply }.
    ========================================================================= */
 (function (root) {
   const PULI_COUNT = 3, NAYA_COUNT = 15;
@@ -73,7 +72,8 @@
 
   function newGame(opts = {}) {
     return { board: Array(N_PTS).fill(null), turn: 'P', pPlaced: 0, nPlaced: 0, cut: 0, chain: null,
-      forced: !!opts.forcedCut, naya: opts.naya || NAYA_COUNT, target: opts.target || opts.naya || NAYA_COUNT,
+      forced: !!opts.forcedCut, multiCut: !!opts.multiCut,
+      naya: opts.naya || NAYA_COUNT, target: opts.target || opts.naya || NAYA_COUNT,
       over: null, last: null, ply: 0 };
   }
 
@@ -146,7 +146,7 @@
           t.over = { winner: 'P', reason: 'allcut' };
           return t;
         }
-        if (jumpsFrom(b, a.to).length) { t.chain = a.to; return t; }
+        if (s.multiCut && jumpsFrom(b, a.to).length) { t.chain = a.to; return t; }
         return endTurn(t);
       }
       case 'stop':

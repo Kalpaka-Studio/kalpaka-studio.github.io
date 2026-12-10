@@ -32,7 +32,9 @@ h1, h2 { font-family: var(--head); }
 .hero-head + .hero-head { margin-left: -14px; margin-top: 18px; }
 h1 { font-weight: 800; font-size: 42px; line-height: 1.05; letter-spacing: -1px; margin: 4px 0 0; color: var(--accent); }
 h2 { font-weight: 700; font-size: 24px; margin: 0 0 8px; }
-.ml { margin: 2px 0 0; font-size: 18px; color: #e9c48f; }
+.aka { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+.aka b { color: var(--fg); font-weight: 600; }
+.ml { margin: 2px 0 0; font-size: 16px; color: #e9c48f; }
 .tag { color: var(--muted); margin: 6px 0 18px; max-width: 340px; }
 .label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .6px; margin: 16px 0 6px; }
 .hint { color: var(--muted); font-size: 13px; margin: 8px 0 14px; max-width: 360px; }
