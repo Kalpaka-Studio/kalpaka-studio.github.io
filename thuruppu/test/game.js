@@ -17,23 +17,42 @@ const solo = () => !!(G ? variant() : VN()).solo;
 const variant = () => VARIANTS[(G && G.game) || GAME];
 
 // Seat 0 is you; in the team games your partners sit at the even seats and opponents at the odd ones.
-// Names are editable and kept per device.
+// Names are editable and kept per device. Bots get random names (NAME_POOL in engine.js) at each new match;
+// a name you typed yourself stays (CUSTOM[seat] = true) until you clear it on the Names screen.
 const DEFAULT_NAMES = ['You', 'Geetha', 'Anjana', 'Deepu', 'Bindu', 'Meenakshi'];
 const NAMES_KEY = 'thuruppu56.names';
+const CUSTOM_KEY = 'thuruppu56.names.custom';
 const NAME_MAX = 14;
 const cleanName = (n, i) => (typeof n === 'string' && n.trim()) ? n.trim().slice(0, NAME_MAX) : DEFAULT_NAMES[i];
 let NAMES = DEFAULT_NAMES.slice();
+let CUSTOM = NAMES.map((_, i) => i === 0);
 function loadNames() {
   const n = VN().n;
   NAMES = DEFAULT_NAMES.slice(0, n);
+  CUSTOM = NAMES.map((_, i) => i === 0);
   try {
     const s = JSON.parse(localStorage.getItem(gkey(NAMES_KEY)) || 'null');
-    if (Array.isArray(s) && s.length === n) NAMES = s.map(cleanName);
-    else if (GAME !== '56') {                          // first visit: start from your own name in 56
+    if (Array.isArray(s) && s.length === n) {
+      NAMES = s.map(cleanName);
+      const c = JSON.parse(localStorage.getItem(gkey(CUSTOM_KEY)) || 'null');
+      // Before 1.5.3 there were no flags: a name that isn't one of ours was typed by the player.
+      CUSTOM = Array.isArray(c) && c.length === n ? c.map((x, i) => i === 0 || !!x)
+        : NAMES.map((nm, i) => i === 0 || !NAME_POOL.some(p => p.toLowerCase() === nm.toLowerCase()));
+    } else if (GAME !== '56') {                          // first visit: start from your own name in 56
       const b = JSON.parse(localStorage.getItem(NAMES_KEY) || 'null');
       if (Array.isArray(b) && b[0]) NAMES[0] = cleanName(b[0], 0);
     }
   } catch (e) { /* storage blocked: keep defaults */ }
+}
+function storeNames() {
+  try { localStorage.setItem(gkey(NAMES_KEY), JSON.stringify(NAMES)); localStorage.setItem(gkey(CUSTOM_KEY), JSON.stringify(CUSTOM)); } catch (e) { /* ignore */ }
+}
+/** New random names for every seat whose name you haven't typed yourself (all different first letters). */
+function freshNames() {
+  const seats = NAMES.map((_, i) => i).filter(i => !CUSTOM[i]);
+  const picks = pickNames(seats.length, NAMES.filter((_, i) => CUSTOM[i]));
+  seats.forEach((s, k) => { NAMES[s] = picks[k]; });
+  storeNames();
 }
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 // Teams are Black and Red, decided by the Ace draw. Your seat and the even seats are always your team; `black` says
@@ -59,7 +78,7 @@ applyTeams();
 // The one version for the web link and the Android/iOS app (shown in the menu).
 // android/app/build.gradle reads `name` and `build` from this line, so keep its shape.
 // Bump `build` on every publish; bump `name` for each release (1.0.2 -> 1.0.3 for fixes, 1.1.0 for features).
-const APP_VERSION = { name: '1.5.2', build: 19, date: '8 Dec 2026', note: 'Quick reactions at online tables' };
+const APP_VERSION = { name: '1.5.3', build: 20, date: '11 Dec 2026', note: 'Bots get random Kerala names each match' };
 // How long each automatic step waits (ms). The online server uses the same multipliers (SPEED_X there).
 const SPEEDS = {
   slow: { bot: 1500, trick: 2500, botCard: 1100, decided: 3400 },
@@ -87,8 +106,9 @@ const UI = { overlay: 'intro', sel: null, bidPick: null, shake: null };
 let drawTimer = null;
 function startDraw() {
   clearTimeout(timer); clearInterval(drawTimer);
+  freshNames();                                  // new people around the table, then they draw for teams
   const d = makeDraw(GAME);
-  UI.draw = Object.assign(d, { step: 0, names: d.order.map(s => NAMES[s]) });
+  UI.draw = Object.assign(d, { step: 0, names: d.order.map(s => NAMES[s]), custom: d.order.map(s => CUSTOM[s]) });
   openOverlay('draw');
   drawTimer = setInterval(() => {
     const d = UI.draw;
@@ -102,14 +122,15 @@ function finishDraw() {
   const d = UI.draw;
   if (!d) return;
   clearInterval(drawTimer);
-  NAMES = d.names.slice();
+  NAMES = d.names.slice(); CUSTOM = d.custom.slice();
   TEAMS = { drawn: true, black: d.black };
-  try { localStorage.setItem(gkey(NAMES_KEY), JSON.stringify(NAMES)); localStorage.setItem(gkey(TEAMS_KEY), JSON.stringify(TEAMS)); } catch (e) { /* ignore */ }
+  storeNames();
+  try { localStorage.setItem(gkey(TEAMS_KEY), JSON.stringify(TEAMS)); } catch (e) { /* ignore */ }
   applyTeams();
   resetCareer();                 // new teams: the career score starts again
   UI.draw = null;
   overlayReturn = null;
-  startMatch(d.firstDealer);
+  startMatch(d.firstDealer, true);
   const b = TEAMS.black;
   log(`Teams drawn by Aces: ${tsy(b)} ${tn(b)} vs ${tsy(1 - b)} ${tn(1 - b)}. ${pn(G.dealer)} drew the first Ace and ${pv(G.dealer, 'deals', 'deal')}.`);
   render();
@@ -138,9 +159,10 @@ function schedule() {
 }
 /** After any move: redraw and line up whatever happens next. */
 function update() { render(); schedule(); }
-function startMatch(dealer) {
+function startMatch(dealer, keepNames) {
   clearTimeout(timer);
   UI.overlay = null;
+  if (!keepNames) freshNames();                   // after an Ace draw the names were picked before the draw
   newMatch({ game: GAME, dealer, mode: scoring });
   update();
 }
@@ -664,16 +686,24 @@ function namesHTML() {
       ${NAMES.map((n, i) => `<label class="nrow t${s ? 's' : i % 2}" for="name${i}">
         <span class="ndot"></span>
         <span class="nrole">${role(i)}${s ? '' : `<em>${TEAM_NAME[i % 2]}</em>`}</span>
-        <input id="name${i}" maxlength="${NAME_MAX}" value="${i === 0 && n === 'You' ? '' : esc(n)}" placeholder="${i === 0 ? 'Your name' : esc(DEFAULT_NAMES[i])}">
+        <input id="name${i}" maxlength="${NAME_MAX}" value="${i === 0 && n === 'You' ? '' : esc(n)}" placeholder="${i === 0 ? 'Your name' : 'Random name'}">
       </label>`).join('')}
       <button type="submit" hidden></button>
     </form>
-    <div class="row end"><button class="btn ghost" data-act="namesReset">Defaults</button><button class="btn" data-act="back">Cancel</button><button class="btn primary" data-act="namesSave">Save</button></div></div>`;
+    <p class="muted small">Names you type stay. Leave a box empty for a new random name each match.</p>
+    <div class="row end"><button class="btn ghost" data-act="namesReset">Random names</button><button class="btn" data-act="back">Cancel</button><button class="btn primary" data-act="namesSave">Save</button></div></div>`;
 }
 
 function saveNames() {
-  NAMES = NAMES.map((_, i) => cleanName((document.getElementById('name' + i) || {}).value, i));
-  try { localStorage.setItem(gkey(NAMES_KEY), JSON.stringify(NAMES)); } catch (e) { /* ignore */ }
+  // A box left as it was keeps its state (a random name stays random); a changed one is now yours;
+  // an empty one gets a random name now and at every new match.
+  const typed = NAMES.map((_, i) => ((document.getElementById('name' + i) || {}).value || '').trim());
+  CUSTOM = NAMES.map((n, i) => i === 0 || (!!typed[i] && (CUSTOM[i] || typed[i] !== n)));
+  NAMES = NAMES.map((n, i) => i === 0 ? cleanName(typed[0], 0) : typed[i] ? typed[i].slice(0, NAME_MAX) : n);
+  const empty = NAMES.map((_, i) => i).filter(i => i && !typed[i]);
+  const picks = pickNames(empty.length, NAMES.filter((_, i) => i === 0 || typed[i]));
+  empty.forEach((s, k) => { NAMES[s] = picks[k]; });
+  storeNames();
   onAction('back');
   if (G) { renderTop(); renderTable(); renderSheet(); renderHand(); }
   renderOverlay();
@@ -909,7 +939,8 @@ function onAction(act) {
       return;
     }
     case 'namesReset':
-      DEFAULT_NAMES.forEach((n, i) => { const el = document.getElementById('name' + i); if (el) el.value = i === 0 ? '' : n; });
+      // Empty boxes: saving gives those seats random names (your own name stays).
+      NAMES.forEach((n, i) => { const el = document.getElementById('name' + i); if (el && i) el.value = ''; });
       return;
     case 'namesSave': saveNames(); return;
     case 'askNew': UI.overlay = 'confirmNew'; renderOverlay(); return;

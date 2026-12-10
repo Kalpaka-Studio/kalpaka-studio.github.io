@@ -29,6 +29,26 @@ const REACTIONS = {
   fast: 'Play fast 🙏', luck: 'Good luck!', wp: 'Well played!', cut: 'Nice cut!', oops: 'Oops!', more: 'One more round?',
   lol: '😂', clap: '👏', fire: '🔥', wow: '😮',
 };
+// Names for the bots, picked at random for each new match (and for bot seats at online tables).
+const NAME_POOL = [
+  'Geetha', 'Anjana', 'Deepu', 'Bindu', 'Meenakshi', 'Lakshmi',
+  'Thomas', 'Mathew', 'Joseph', 'Varghese', 'Kurian', 'George', 'Jose', 'Mary', 'Annamma', 'Treesa', 'Elsa', 'Susan',
+  'Unni', 'Rajan', 'Suresh', 'Gopan', 'Hari', 'Biju', 'Radha', 'Sindhu', 'Sreeja', 'Ammini', 'Santha',
+  'Basheer', 'Rasheed', 'Nazeer', 'Shameer', 'Fathima', 'Suhra',
+  'Kuttan', 'Appu', 'Ponnu', 'Nandu',
+];
+/** k names from NAME_POOL, none already in `taken`, and no two (or one in `taken`) with the same first letter,
+ *  so every circle on the table shows a different letter. */
+function pickNames(k, taken = [], rnd = Math.random) {
+  const first = n => String(n).trim().charAt(0).toUpperCase();
+  const used = new Set(taken.map(first)), have = new Set(taken.map(n => String(n).toLowerCase()));
+  const pool = NAME_POOL.filter(n => !have.has(n.toLowerCase()));
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const out = [];
+  for (const n of pool) if (out.length < k && !used.has(first(n))) { out.push(n); used.add(first(n)); }
+  for (const n of pool) if (out.length < k && !out.includes(n)) out.push(n);   // only if the letters run out
+  return out;
+}
 const THANI = 57;   // the special "win every trick alone" call, ranked above every bid
 const TARGET = 12;
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
@@ -1089,7 +1109,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     Engine, useGame, game: () => G, newMatch, nextRound, nextStep, makeDraw, isBot,
     doBid, setTrump, reveal, playCard, callCot, legal, legalBids, canCallCot, cotHint,
-    matchOver, isKitty, serialize, deserialize, team, cards: () => CARDS, THANI, TARGET, VARIANTS, setVariant, variant: () => V, REACTIONS,
+    matchOver, isKitty, serialize, deserialize, team, cards: () => CARDS, THANI, TARGET, VARIANTS, setVariant, variant: () => V, REACTIONS, NAME_POOL, pickNames,
     viewFor, rotTokens, rotSeat, rotTeam, aiBid, aiTrump, aiPickCard, isBidding,
   };
 }
