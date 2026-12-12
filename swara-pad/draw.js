@@ -89,7 +89,7 @@
       c.beginPath(); c.moveTo(40, y); c.lineTo(W, y); c.stroke(); c.restore();
       c.fillStyle = inRaga ? "#f1e6d6" : "rgba(241,230,214,0.45)"; c.font = `${inRaga ? 600 : 500} 15px system-ui`; c.textAlign = "left";
       const mark = s >= 12 ? "̇" : s < 0 ? "̣" : "";
-      c.fillText((inRaga ? raga().notes[cls] : ANYA[cls]) + mark, 10, y + 5);
+      c.fillText((inRaga ? raga().notes[cls] : anyaName(cls)) + mark, 10, y + 5);
     }
     c.strokeStyle = "rgba(241,230,214,0.18)"; c.fillStyle = "rgba(241,230,214,0.5)"; c.font = "12px system-ui";
     for (let s = 0.5; s < length(); s += 0.5) {

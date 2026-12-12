@@ -82,7 +82,9 @@ function compile(srcText, ctx) {
     if (j >= 2 && j <= 12) jati = j; else err(H.jati.ln, `unknown jati '${H.jati.v}' (tisra, chaturasra, khanda, misra, sankirna or a number)`);
   }
   let groups = [4, 2, 2], talaName = hv("tala", "adi");
-  {
+  const free = talaName.toLowerCase() === "none";   // alapana: no clicks, any line length
+  if (free) groups = [1];
+  else {
     const spec = TALAS[talaName.toLowerCase()] || talaName;
     try {
       if (/^\d+(\+\d+)*$/.test(spec)) groups = spec.split("+").map(Number);
@@ -290,7 +292,7 @@ function compile(srcText, ctx) {
         events.push(last);
       });
       const av = beatsPerAv * nadai;
-      if (flat.length && Math.abs(units / av - Math.round(units / av)) > 1e-6)
+      if (!free && flat.length && Math.abs(units / av - Math.round(units / av)) > 1e-6)
         warn(it.ln, `this line has ${+units.toFixed(2)} units; one avartanam of ${talaName} (${beatsPerAv} beats, nadai ${nadai}) is ${av} units, so a line should be ${av}, ${2 * av}, ${3 * av}...`);
     }
   }
@@ -389,7 +391,7 @@ function compile(srcText, ctx) {
     labels.push({ sec: ev.sec, syl: ev.syl });
   }
   const clicks = [];
-  for (let k = Math.ceil(edupu); k - edupu < beat - 1e-9; k++)
+  for (let k = Math.ceil(edupu); !free && k - edupu < beat - 1e-9; k++)
     clicks.push({ t: beatToSec(k - edupu), s: talaPattern[k % talaPattern.length], pos: (k % beatsPerAv) + 1 });
 
   const totalSec = beatToSec(beat);

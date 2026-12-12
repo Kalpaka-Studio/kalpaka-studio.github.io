@@ -1,0 +1,23 @@
+# Atana: a first version for a musician to correct. Plain N is N3; write N2 for the flat nishadam.
+# One swara or ',' lasts a quarter of a second. '-' is a breath.
+title:  Atana alapana
+raga:   Atana
+sruti:  C#
+tala:   none
+nadai:  4
+tempo:  60
+
+[1 Opening]
+s: S , , , , , R , M , P , , , , , , , , , - , - ,
+[2 Up to the upper Sa]
+s: M , P , N~ , , , , , P/S' , , , , , , , , , - , - ,
+[3 The flat nishadam]
+s: S' , , , D , N2 , P , , , , , , , , , - , - ,
+[4 Gandharam]
+s: M , P , G~ , , , , , , , R , , , S , , , , , , , - , - ,
+[5 Upper register]
+s: P , N , S' , R' , , , , , G'~ , , , , , R' , , , S' , , , , , , , - , - ,
+[6 Dhaivatam]
+s: M , P , D~ , , , , , , , P , M , P , , , , , , , - , - ,
+[7 Close]
+s: S' , , , N~ , , , D , P , M , P , G~ , , , , , , , R , , , S , R , S , 'N , S , , , , , , , , ,

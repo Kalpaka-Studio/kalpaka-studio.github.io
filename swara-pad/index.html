@@ -59,7 +59,8 @@
     <select id="sample"><option value="">Load an example…</option>
       <option value="samples/note3.swara">Note 3 (Thisra eka, Shankarabharanam)</option>
       <option value="samples/vatapi.swara">Vatapi Ganapatim (Hamsadhwani)</option>
-      <option value="samples/gamaka-demo.swara">Gamaka demo (all the marks)</option></select>
+      <option value="samples/gamaka-demo.swara">Gamaka demo (all the marks)</option>
+      <option value="samples/atana.swara">Atana alapana (first version)</option></select>
     <button id="swplay" aria-pressed="false">Play</button>
     <button id="swcheck">Check</button>
     <span id="swstatus"></span>
@@ -86,8 +87,8 @@
   </div>
   <div id="dmsg"></div>
 </section>
-<script src="swarascript.js"></script>
-<script src="tone.js"></script>
+<script src="swarascript.js?v=14"></script>
+<script src="tone.js?v=14"></script>
 <script>
 "use strict";
 // Semitones above Sa. "osc" lists swaras that gamaka assist oscillates: [from, to] relative to the swara.
@@ -98,6 +99,9 @@ const RAGAS = {
   "Mayamalavagowla":    { notes:{0:"S",1:"R",4:"G",5:"M",7:"P",8:"D",11:"N"},    osc:{4:[0,1],11:[0,1]} },
   "Hamsadhwani":        { notes:{0:"S",2:"R",4:"G",7:"P",11:"N"},                osc:{4:[-1,0.3],11:[-0.8,0.3]} },
   "Shankarabharanam":   { notes:{0:"S",2:"R",4:"G",5:"M",7:"P",9:"D",11:"N"},    osc:{4:[0,0.9,1.6],9:[0,1.3,1.6],11:[0,0.9,1.6]} },
+  // A first version, to be corrected by ear. Its alapana is notation, so it can be edited.
+  "Atana":              { notes:{0:"S",2:"R",4:"G",5:"M",7:"P",9:"D",11:"N"},    osc:{4:[0,1,1.6],9:[0,1,1.6],11:[0,0.9,1.6]},
+                          anya:{3:"G2",10:"N2"}, alapana:"samples/atana.swara" },
 };
 const SRUTIS = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 const $ = id => document.getElementById(id);
@@ -301,7 +305,8 @@ const NOTE3_RAW = [
 const NOTE3 = NOTE3_RAW.map((text, i) => ["Row " + (i + 1), addGamakas(parseNotation(text, (u, t) => t), [4, 9, 11], 2)]);
 let alap = null;   // { set, osc, amp, line, start, timer, labels?, starts? }
 const STEP = 0.005;
-const swaraName = s => raga().notes[((s % 12) + 12) % 12] + (s >= 12 ? "̇" : s < 0 ? "̣" : "");
+const anyaName = cls => (raga().anya || {})[cls] || ANYA[cls];   // label of a swara outside the raga's main set
+const swaraName = s => (raga().notes[((s % 12) + 12) % 12] || anyaName(((s % 12) + 12) % 12)) +(s >= 12 ? "̇" : s < 0 ? "̣" : "");
 
 // Player options; SwaraScript files can change them with a gamaka-rules block.
 const PL_DEFAULT = { maxSwings: 2, ease: 0.2, glide: 0.2 };
@@ -457,8 +462,21 @@ function playPiece(button, sections, ragaName, pattern, talaName, bpm) {
 }
 $("kriti").addEventListener("click", () => playPiece($("kriti"), KRITI, "Hamsadhwani", ADI, "Adi tala"));
 $("note3").addEventListener("click", () => playPiece($("note3"), NOTE3, "Shankarabharanam", [2,0,0], "Thisra eka", 90));
+// An alapana written in SwaraScript.
+async function playWrittenAlapana(path) {
+  audio();
+  const res = SwaraScript.compile(await (await fetch(path, { cache: "no-cache" })).text(), { RAGAS, SRUTIS });
+  if (alap || res.errors.length || res.piece.raga !== $("raga").value) return;   // something else started meanwhile
+  PL = Object.assign({}, res.piece.opts);
+  alap = { set: [res.piece.notes], labels: res.piece.labels };
+  $("drone").setAttribute("aria-pressed", "true");
+  $("alap").setAttribute("aria-pressed", "true");
+  $("alap").textContent = "Stop alapana";
+  playPhrase(0);
+}
 $("alap").addEventListener("click", () => {
   if (alap) return stopAlapana();
+  if (raga().alapana) return playWrittenAlapana(raga().alapana);
   if (!ALAPANA[$("raga").value]) { $("raga").value = "Todi"; }
   audio();
   $("drone").setAttribute("aria-pressed", "true");
@@ -619,7 +637,7 @@ function draw() {
       g.save(); g.setLineDash([3, 7]); g.strokeStyle = "rgba(241,230,214,0.4)"; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(x, top + 6); g.lineTo(x, top + rh - 6); g.stroke(); g.restore();
       g.fillStyle = "rgba(241,230,214,0.45)"; g.textAlign = "center"; g.font = "500 15px system-ui";
-      g.fillText(ANYA[cls], x + 15, top + 26);
+      g.fillText(anyaName(cls), x + 15, top + 26);
     }
     for (const n of swaras) {
       const x = xOf(n.s), main = n.cls === 0 || n.cls === 7;
@@ -666,7 +684,8 @@ function compileText() {
   for (const w of res.warnings) out.push(`<span class="w">Line ${w.ln}: ${esc(w.msg)}</span>`);
   if (!res.errors.length && res.piece) {
     const p = res.piece;
-    out.unshift(`<span class="ok">OK: ${p.stats.notes} notes, ${p.stats.avartanams} avartanams of ${p.talaName}, about ${p.stats.seconds} s</span>`);
+    const length = p.talaName.toLowerCase() === "none" ? "free time" : `${p.stats.avartanams} avartanams of ${p.talaName}`;
+    out.unshift(`<span class="ok">OK: ${p.stats.notes} notes, ${length}, about ${p.stats.seconds} s</span>`);
   }
   $("swmsgs").innerHTML = out.join("\n");
   return res;
@@ -713,6 +732,6 @@ $("sample").addEventListener("change", () => { if ($("sample").value) loadSample
 resize();
 requestAnimationFrame(frame);
 </script>
-<script src="draw.js"></script>
+<script src="draw.js?v=14"></script>
 </body>
 </html>
