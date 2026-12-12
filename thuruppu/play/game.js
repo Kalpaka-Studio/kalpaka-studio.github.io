@@ -78,7 +78,7 @@ applyTeams();
 // The one version for the web link and the Android/iOS app (shown in the menu).
 // android/app/build.gradle reads `name` and `build` from this line, so keep its shape.
 // Bump `build` on every publish; bump `name` for each release (1.0.2 -> 1.0.3 for fixes, 1.1.0 for features).
-const APP_VERSION = { name: '1.7.0', build: 22, date: '12 Dec 2026', note: 'Picture J, Q and K; symbols at both ends; card points can be hidden' };
+const APP_VERSION = { name: '1.7.0', build: 23, date: '12 Dec 2026', note: 'Picture J, Q and K; symbols at both ends; hide card points; light look' };
 // How long each automatic step waits (ms). The online server has its own matching times (TRICK_MS, SPEED_X).
 // The end of a round has no timer offline: the cards stay until you tap "See result".
 const SPEEDS = {
@@ -105,6 +105,27 @@ let showPoints = true;
 try { showPoints = localStorage.getItem(POINTS_KEY) !== 'off'; } catch (e) { /* storage blocked */ }
 function applyPoints() { try { document.documentElement.classList.toggle('no-points', !showPoints); } catch (e) { /* no DOM */ } }
 applyPoints();
+// Dark (the card room at night, the default) or light (cream, for bright places): each phone's own choice.
+const LOOK_KEY = 'thuruppu56.look';
+let look = 'dark';
+try { if (localStorage.getItem(LOOK_KEY) === 'light') look = 'light'; } catch (e) { /* storage blocked */ }
+function applyLook() {
+  const bar = look === 'light' ? '#f4f1e8' : '#0a1310';
+  try {
+    document.documentElement.classList.toggle('light', look === 'light');
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = bar;
+  } catch (e) { /* no DOM */ }
+  try {                                                  // the Android app's status bar follows
+    const cap = window.Capacitor;
+    if (cap && cap.isNativePlatform && cap.isNativePlatform()) {
+      const sb = (cap.Plugins && cap.Plugins.StatusBar) || cap.registerPlugin('StatusBar');
+      sb.setStyle({ style: look === 'light' ? 'LIGHT' : 'DARK' });
+      sb.setBackgroundColor({ color: bar });
+    }
+  } catch (e) { /* iOS has no bar colour */ }
+}
+applyLook();
 
 // UI-only state
 const UI = { overlay: 'intro', sel: null, bidPick: null, shake: null };
@@ -656,6 +677,7 @@ function introHTML() {
       ${TEAMS.drawn && !v.solo ? '<button class="btn ghost wide" data-act="shuffleTeams">Shuffle teams</button>' : ''}
       ${v.solo ? '' : scoringSeg()}
       ${pointsSeg()}
+      ${lookSeg()}
       <button class="btn ghost wide" data-act="rules">How to play</button>
     </div>${versionHTML()}</div>`;
 }
@@ -762,6 +784,12 @@ function pointsSeg() {
     <button class="segbtn ${showPoints ? '' : 'on'}" data-points="off">Hide</button></div>`;
 }
 
+function lookSeg() {
+  return `<div class="seg" role="group" aria-label="Look"><span>Look</span>
+    <button class="segbtn ${look === 'dark' ? 'on' : ''}" data-look="dark">Dark</button>
+    <button class="segbtn ${look === 'light' ? 'on' : ''}" data-look="light">Light</button></div>`;
+}
+
 function versionHTML() {
   return `<div class="ver"><b>Version ${APP_VERSION.name}</b> (build ${APP_VERSION.build}) · ${APP_VERSION.date}<br>${APP_VERSION.note}</div>`;
 }
@@ -775,6 +803,7 @@ function menuHTML() {
       <button class="btn wide" data-act="rules">How to play</button>
       ${speedSeg(speed, 'data-speed')}
       ${pointsSeg()}
+      ${lookSeg()}
       ${solo() ? '' : scoringSeg()}
       <button class="btn wide" data-act="askNew">New match</button>
       <button class="btn wide" data-act="home">Change game</button>
@@ -1085,6 +1114,12 @@ document.addEventListener('click', e => {
   if (t.dataset.netspeed) { netSend({ t: 'settings', speed: t.dataset.netspeed }); return; }
   if (t.dataset.say) { netSend({ t: 'say', id: t.dataset.say }); onAction('back'); return; }
   if (t.dataset.seat != null && NET.on) { netSend({ t: 'seat', seat: +t.dataset.seat }); return; }
+  if (t.dataset.look) {
+    look = t.dataset.look;
+    try { localStorage.setItem(LOOK_KEY, look); } catch (err) { /* ignore */ }
+    applyLook(); renderOverlay();
+    return;
+  }
   if (t.dataset.points) {
     showPoints = t.dataset.points === 'on';
     try { localStorage.setItem(POINTS_KEY, t.dataset.points); } catch (err) { /* ignore */ }
@@ -1422,6 +1457,7 @@ function onlineMenuHTML() {
       ${NET.msg ? speedSeg(NET.msg.settings.speed || 'normal', NET.msg.isHost ? 'data-netspeed' : null) : ''}
       ${NET.msg && !NET.msg.isHost ? '<p class="muted small center">Only the host can change the bot speed.</p>' : ''}
       ${pointsSeg()}
+      ${lookSeg()}
       <button class="btn primary wide" data-act="back">Back to table</button>
     </div>${versionHTML()}</div>`;
 }
@@ -1459,8 +1495,8 @@ function roundWaitHTML() {
   const cap = window.Capacitor;
   if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return;
   const plugin = name => (cap.Plugins && cap.Plugins[name]) || (cap.registerPlugin && cap.registerPlugin(name));
-  const App = plugin('App'), StatusBar = plugin('StatusBar');
-  try { StatusBar.setStyle({ style: 'DARK' }); StatusBar.setBackgroundColor({ color: '#0a1310' }); } catch (e) { /* iOS has no bar colour */ }
+  const App = plugin('App');
+  applyLook();                                         // status bar colours
   try {
     // Phone back button: close a panel first; at the table open the menu rather than quitting mid-game.
     App.addListener('backButton', () => {

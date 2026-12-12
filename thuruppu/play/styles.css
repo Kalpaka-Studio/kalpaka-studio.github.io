@@ -566,3 +566,18 @@ button { font: inherit; color: inherit; }
 .box.say .saygrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
 .box.say .sayfaces { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
 .box.say .sayfaces .btn { font-size: 24px; padding: 6px 12px; }
+
+/* ---------- Light look (the "Look" setting). The dark colours at the top are the default. ---------- */
+:root.light {
+  color-scheme: light;
+  --bg: #f4f1e8; --surface: #fffdf8; --surface-2: #e9e5d8; --line: #d5cfbd; --text: #17211c; --muted: #52645c;
+  --brass: #94620c; --brass-ink: #fff8e8; --felt: #4f9c74; --felt-deep: #2f7a56; --rim: #8a5a36; --rim-hi: #b98455;
+  --black-team: #27302c; --red-team: #c22f22; --card-edge: #b9b29c; --good: #17784a; --bad: #c22f2f; --shadow: rgba(40, 30, 10, .25);
+}
+.light .box p { color: #3d4b44; }
+.light .sym.red, .light .mini.red, .light .fl-big.red { color: #c42c39; }
+.light .seat .nm, .light .tag.tricks { background: rgba(255, 253, 248, .92); color: var(--text); }
+.light .overlay { background: rgba(60, 55, 40, .45); }
+.light .overlay.home { background: var(--bg); }
+.light .cb-num, .light .gc-mark, .light .intro-mark span { color: #ffd574; }
+.light .center-bid .cb-who { background: rgba(255, 253, 248, .92); border-radius: 10px; padding: 1px 8px; }
