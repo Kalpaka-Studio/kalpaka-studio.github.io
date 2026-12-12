@@ -78,7 +78,7 @@ applyTeams();
 // The one version for the web link and the Android/iOS app (shown in the menu).
 // android/app/build.gradle reads `name` and `build` from this line, so keep its shape.
 // Bump `build` on every publish; bump `name` for each release (1.0.2 -> 1.0.3 for fixes, 1.1.0 for features).
-const APP_VERSION = { name: '1.6.0', build: 21, date: '12 Dec 2026', note: '28 and Thani Pidi with friends; Last pidi; more time to see the cards' };
+const APP_VERSION = { name: '1.7.0', build: 22, date: '12 Dec 2026', note: 'Picture J, Q and K; symbols at both ends; card points can be hidden' };
 // How long each automatic step waits (ms). The online server has its own matching times (TRICK_MS, SPEED_X).
 // The end of a round has no timer offline: the cards stay until you tap "See result".
 const SPEEDS = {
@@ -99,6 +99,12 @@ const SCORING_KEY = 'thuruppu56.scoring';
 let scoring = 'kitty';                      // 'kitty' = Kitty & Joker (default), 'twelve' = first to 12
 try { if (localStorage.getItem(SCORING_KEY) === 'twelve') scoring = 'twelve'; } catch (e) { /* storage blocked */ }
 const delay = k => SPEEDS[speed][k];
+// The little point badges on J, 9, A and 10: a help for new players, each phone can hide them.
+const POINTS_KEY = 'thuruppu56.points';
+let showPoints = true;
+try { showPoints = localStorage.getItem(POINTS_KEY) !== 'off'; } catch (e) { /* storage blocked */ }
+function applyPoints() { try { document.documentElement.classList.toggle('no-points', !showPoints); } catch (e) { /* no DOM */ } }
+applyPoints();
 
 // UI-only state
 const UI = { overlay: 'intro', sel: null, bidPick: null, shake: null };
@@ -297,8 +303,10 @@ function shellHTML() {
 function cardHTML(c, cls = '') {
   const sym = SUIT_SYM[c.suit];
   const pts = POINTS[c.rank] ? `<span class="pts">${POINTS[c.rank]}</span>` : '';
+  const art = COURT_ART[c.rank + c.suit];                // J, Q and K have pictures
+  const face = art ? `<img class="court" src="${art}" alt="" draggable="false">` : `<span class="mid">${sym}</span>`;
   return `<div class="card ${isRed(c.suit) ? 'red' : ''} ${cls}" data-id="${c.id}" role="button" aria-label="${c.rank} of ${SUIT_NAME[c.suit]}">
-    <span class="corner">${c.rank}<i>${sym}</i></span><span class="mid">${sym}</span>${pts}</div>`;
+    ${face}<span class="corner">${c.rank}<i>${sym}</i></span><span class="corner low" aria-hidden="true">${c.rank}<i>${sym}</i></span>${pts}</div>`;
 }
 
 function render() {
@@ -647,6 +655,7 @@ function introHTML() {
       <button class="btn ghost wide" data-act="names">Player names</button>
       ${TEAMS.drawn && !v.solo ? '<button class="btn ghost wide" data-act="shuffleTeams">Shuffle teams</button>' : ''}
       ${v.solo ? '' : scoringSeg()}
+      ${pointsSeg()}
       <button class="btn ghost wide" data-act="rules">How to play</button>
     </div>${versionHTML()}</div>`;
 }
@@ -747,6 +756,12 @@ function speedSeg(cur, attr) {
     ${Object.keys(SPEEDS).map(v => `<button class="segbtn ${cur === v ? 'on' : ''}" ${attr ? `${attr}="${v}"` : 'disabled'}>${SPEED_LABEL[v]}</button>`).join('')}</div>`;
 }
 
+function pointsSeg() {
+  return `<div class="seg" role="group" aria-label="Card points"><span>Card points</span>
+    <button class="segbtn ${showPoints ? 'on' : ''}" data-points="on">Show</button>
+    <button class="segbtn ${showPoints ? '' : 'on'}" data-points="off">Hide</button></div>`;
+}
+
 function versionHTML() {
   return `<div class="ver"><b>Version ${APP_VERSION.name}</b> (build ${APP_VERSION.build}) · ${APP_VERSION.date}<br>${APP_VERSION.note}</div>`;
 }
@@ -759,6 +774,7 @@ function menuHTML() {
       ${solo() ? '' : '<button class="btn wide" data-act="shuffleTeams">Shuffle teams</button>'}
       <button class="btn wide" data-act="rules">How to play</button>
       ${speedSeg(speed, 'data-speed')}
+      ${pointsSeg()}
       ${solo() ? '' : scoringSeg()}
       <button class="btn wide" data-act="askNew">New match</button>
       <button class="btn wide" data-act="home">Change game</button>
@@ -882,7 +898,7 @@ function rules56HTML() {
   <p>${here
     ? `Six players sit alternately in two teams: <span class="t0c">${TEAM_SYM[0]} ${TEAM_NAME[0]}</span> (${[0, 2, 4].map(i => esc(NAMES[i])).join(', ')}) and <span class="t1c">${TEAM_SYM[1]} ${TEAM_NAME[1]}</span> (${[1, 3, 5].map(i => esc(NAMES[i])).join(', ')}).`
     : 'Six players sit alternately in two teams of three.'} Play goes counter-clockwise. The deck is 48 cards: two copies of J 9 A 10 K Q in each suit.</p>
-  <p>Rank is <b>J, 9, A, 10, K, Q</b>. Points: J 3, 9 2, A 1, 10 1, which makes 56 in all. If two identical cards tie for best, the one played first wins.</p>
+  <p>Rank is <b>J, 9, A, 10, K, Q</b>. Points: J 3, 9 2, A 1, 10 1, which makes 56 in all. The small number on a card is its points; <b>Card points</b> in the menu hides it. If two identical cards tie for best, the one played first wins.</p>
   <p>Teams are drawn with Aces: cards are dealt face-up one at a time, and the first three players to get an Ace (any suit) form the Black team; the rest are the Red team. Whoever got the first Ace deals first. The teams stay until you choose <b>Shuffle teams</b>.</p>
   <h3>Bidding</h3>
   <p>Everyone gets 4 cards. The player right of the dealer, on the other team, must open with at least 28 and cannot pass. Bidding then goes round: raise or pass. Bids run 28 to 39 in steps of 1, then 40, 42, 44, 46, then 48, 52, 56. While your own team holds the highest bid you can't make a small raise, but you can raise it to 40 or more. A player who passed may bid again later. The auction ends after five passes in a row.</p>
@@ -1069,6 +1085,12 @@ document.addEventListener('click', e => {
   if (t.dataset.netspeed) { netSend({ t: 'settings', speed: t.dataset.netspeed }); return; }
   if (t.dataset.say) { netSend({ t: 'say', id: t.dataset.say }); onAction('back'); return; }
   if (t.dataset.seat != null && NET.on) { netSend({ t: 'seat', seat: +t.dataset.seat }); return; }
+  if (t.dataset.points) {
+    showPoints = t.dataset.points === 'on';
+    try { localStorage.setItem(POINTS_KEY, t.dataset.points); } catch (err) { /* ignore */ }
+    applyPoints(); renderOverlay();
+    return;
+  }
   if (t.dataset.speed) {
     speed = t.dataset.speed;
     try { localStorage.setItem(SPEED_KEY, speed); } catch (err) { /* ignore */ }
@@ -1399,6 +1421,7 @@ function onlineMenuHTML() {
       <button class="btn wide" data-act="toggleReacts">${reactsOff ? 'Show' : 'Hide'} others&rsquo; reactions</button>
       ${NET.msg ? speedSeg(NET.msg.settings.speed || 'normal', NET.msg.isHost ? 'data-netspeed' : null) : ''}
       ${NET.msg && !NET.msg.isHost ? '<p class="muted small center">Only the host can change the bot speed.</p>' : ''}
+      ${pointsSeg()}
       <button class="btn primary wide" data-act="back">Back to table</button>
     </div>${versionHTML()}</div>`;
 }
