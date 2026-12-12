@@ -78,12 +78,13 @@ applyTeams();
 // The one version for the web link and the Android/iOS app (shown in the menu).
 // android/app/build.gradle reads `name` and `build` from this line, so keep its shape.
 // Bump `build` on every publish; bump `name` for each release (1.0.2 -> 1.0.3 for fixes, 1.1.0 for features).
-const APP_VERSION = { name: '1.5.3', build: 20, date: '11 Dec 2026', note: 'Bots get random Kerala names each match' };
-// How long each automatic step waits (ms). The online server uses the same multipliers (SPEED_X there).
+const APP_VERSION = { name: '1.6.0', build: 21, date: '12 Dec 2026', note: '28 and Thani Pidi with friends; Last pidi; more time to see the cards' };
+// How long each automatic step waits (ms). The online server has its own matching times (TRICK_MS, SPEED_X).
+// The end of a round has no timer offline: the cards stay until you tap "See result".
 const SPEEDS = {
-  slow: { bot: 1500, trick: 2500, botCard: 1100, decided: 3400 },
-  normal: { bot: 850, trick: 1500, botCard: 700, decided: 2400 },
-  fast: { bot: 420, trick: 900, botCard: 700, decided: 2400 },
+  slow: { bot: 1500, trick: 4000, botCard: 1100 },
+  normal: { bot: 850, trick: 2800, botCard: 700 },
+  fast: { bot: 420, trick: 1800, botCard: 700 },
 };
 const SPEED_LABEL = { slow: 'Slow', normal: 'Normal', fast: 'Fast' };
 const SAVE_KEY = 'thuruppu56.save.v1';
@@ -147,13 +148,13 @@ Engine.emit = (type, d) => {
 };
 const STEP_DELAY = {
   bot: () => delay('bot'), botTrump: () => delay('bot') + 300, botCard: () => delay('botCard'),
-  trick: () => delay('trick'), decided: () => delay('decided'),
+  trick: () => delay('trick'),
 };
 function schedule() {
   clearTimeout(timer);
   if (NET.on) return;                                  // online, the server moves the bots
   const st = G && nextStep();
-  if (!st) return;
+  if (!st || st.kind === 'decided') return;            // end of round: waits for "See result"
   const R = G.R;
   timer = setTimeout(() => { if (G.R !== R) return; st.run(); update(); }, STEP_DELAY[st.kind]());
 }
@@ -397,10 +398,17 @@ function renderTable() {
       : `<div class="cb-num dim">${v.open}</div><div class="cb-who muted">opening bid</div>`}</div>`;
   }
   $('#seats').innerHTML = html;
+  $('#reacts').className = `reacts n${v.n}`;      // reaction bubbles sit where this table's seats are
   $('#sayBtn').hidden = !(NET.on && NET.msg && NET.msg.phase === 'playing');
 }
 
-function renderSheet() { renderSheetBase(); netSheetExtras(); }
+function renderSheet() { renderSheetBase(); netSheetExtras(); lastPidiButton(); }
+function lastPidiButton() {
+  const R = G.R;
+  if (R.phase !== 'play' || R.busy || !R.lastTrick || (NET.on && NET.msg && NET.msg.away)) return;
+  const head = $('#sheet').querySelector('.sheet-head');
+  if (head) head.insertAdjacentHTML('beforeend', '<button class="linkbtn lastpidi" data-act="lastPidi">Last pidi</button>');
+}
 function renderSheetBase() {
   const R = G.R, v = variant();
   const el = $('#sheet');
@@ -444,7 +452,7 @@ function renderSheetBase() {
   }
 
   if (R.phase === 'trump') {
-    if (R.bidder !== 0) { el.innerHTML = waitHTML(`Highest bidder: ${who(R.bidder)} · ${bidLabel(R.high)}`, 'Choosing the thuruppu…'); return; }
+    if (R.bidder !== 0) { el.innerHTML = waitHTML(R.round2Done ? lockedTxt() : `${who(R.bidder)} takes the bid at ${bidLabel(R.high)}`, 'Choosing the thuruppu…'); return; }
     if (UI.ntAsk) {   // No trump must be a deliberate choice
       el.innerHTML = `<div class="sheet-head"><div class="sheet-title">Play with no trump?</div>
         <div class="sheet-sub">No suit will be trump this round, and everyone is told straight away.</div></div>
@@ -453,7 +461,7 @@ function renderSheetBase() {
       return;
     }
     const sel = R.hands[0].find(c => c.id === UI.sel);
-    el.innerHTML = `<div class="sheet-head"><div class="sheet-title">You won at ${R.high}. Pick your thuruppu.</div>
+    el.innerHTML = `<div class="sheet-head"><div class="sheet-title">${R.round2Done ? 'Bid locked' : 'You take the bid'} at ${R.high}. Pick your thuruppu.</div>
       <div class="sheet-sub">Tap a card. It goes face-down and its suit becomes trump.</div></div>
       <div class="row">
         <button class="btn primary" data-act="settrump" ${sel ? '' : 'disabled'}>${sel ? `Set ${symHTML(sel.suit)} as thuruppu` : 'Select a card'}</button>
@@ -463,7 +471,7 @@ function renderSheetBase() {
   }
 
   if (R.phase === 'play' || R.phase === 'roundEnd') {
-    if (R.busy && R.decided) { el.innerHTML = waitHTML('Round decided', 'Showing the remaining cards…', true); return; }
+    if (R.busy && R.decided) { el.innerHTML = waitHTML('Round over', '', true); return; }
     if (R.busy && R.plays.length) {
       const w = R.plays[winnerIndex(R.plays)].p;
       el.innerHTML = waitHTML(`${who(w)} ${vb(w, 'takes', 'take')} the trick`, `+${trickPoints(R.plays)} for ${sideName(team(w))}`, true);
@@ -507,10 +515,19 @@ function renderSheetBase() {
 }
 
 const cardHTMLMini = c => `<span class="mini ${isRed(c.suit) ? 'red' : ''}">${c.rank}${SUIT_SYM[c.suit]}</span>`;
+function lockedTxt() { return `Bid locked: ${who(G.R.bidder)} at ${bidLabel(G.R.high)}`; }
 function lastTrickTxt() {
   const lt = G.R.lastTrick;
-  return lt ? `Last trick: ${who(lt.winner)} +${lt.pts}` : '';
+  return lt ? `Last pidi: ${who(lt.winner)} +${lt.pts}` : lockedTxt();
 }
+/** A finished trick, card by card in the order played, with the winner marked. */
+function pidiHTML(lt) {
+  return `<p class="pidi-won">${who(lt.winner)} took the pidi <span class="muted">(+${lt.pts} for ${sideName(team(lt.winner))})</span></p>
+    <div class="pidi">${lt.plays.map(x => `<div class="pidi-card ${x.p === lt.winner ? 'won' : ''}">${cardHTMLMini(x.card)}<span>${esc(NAMES[x.p])}</span>${x.trumpPlay ? '<em>thuruppu</em>' : ''}</div>`).join('')}</div>`;
+}
+const lastPidiHTML = () => `<div class="box"><h2>Last pidi</h2>${pidiHTML(UI.peek)}
+  <p class="muted small">In the order played.</p>
+  <div class="row end"><button class="btn primary" data-act="back">Back to table</button></div></div>`;
 function waitHTML(title, sub, hot) {
   return `<div class="sheet-head wait"><div class="sheet-title">${title}${hot ? '' : '<span class="dots"><i></i><i></i><i></i></span>'}</div>
     <div class="sheet-sub">${sub || '&nbsp;'}</div></div>`;
@@ -556,6 +573,7 @@ function renderOverlay() {
   else if (kind === 'log') o.innerHTML = logHTML();
   else if (kind === 'names') o.innerHTML = namesHTML();
   else if (kind === 'decided') o.innerHTML = decidedHTML();
+  else if (kind === 'lastpidi') o.innerHTML = lastPidiHTML();
   else if (kind === 'draw') o.innerHTML = drawHTML();
   else if (kind === 'confirmScoring') o.innerHTML = `<div class="box"><h2>Switch to ${UI.pendingScoring === 'kitty' ? 'Kitty &amp; Joker' : 'First to 12'}?</h2>
       <p>The two scores can't be carried over, so a new match starts and the current score is lost. The career score carries on.</p>
@@ -625,7 +643,7 @@ function introHTML() {
       ${saved ? `<button class="btn primary wide" data-act="resume">Continue · round ${saved.roundNo}, ${kittyNow(saved)}</button>
                  <button class="btn wide" data-act="new">New match</button>`
               : '<button class="btn primary wide" data-act="new">Start match</button>'}
-      ${id === '56' ? '<button class="btn wide friends-btn" data-act="friends">Play with friends</button>' : ''}
+      <button class="btn wide friends-btn" data-act="friends">Play with friends</button>
       <button class="btn ghost wide" data-act="names">Player names</button>
       ${TEAMS.drawn && !v.solo ? '<button class="btn ghost wide" data-act="shuffleTeams">Shuffle teams</button>' : ''}
       ${v.solo ? '' : scoringSeg()}
@@ -669,12 +687,18 @@ function decidedHTML() {
   const rows = seatList().filter(p => R.hands[p].length).map(p => `
     <div class="dec-row t${tc(p)}"><span class="dec-name">${esc(NAMES[p])}</span>
       <span class="dec-cards">${R.hands[p].map(cardHTMLMini).join('')}</span></div>`).join('');
+  const said = d.why === 'thani' ? (d.kind === 'made' ? `${who(R.bidder)} won the Thani.` : `${who(R.bidder)}&rsquo;s Thani was broken.`)
+    : d.why === 'cot' ? 'The COT failed.'
+    : d.why === 'last' ? `${sideName(bt)} ${d.kind === 'made' ? 'made' : 'did not reach'} ${bidLabel(R.high)}.`
+    : d.kind === 'set' ? `${sideName(bt)} can no longer reach ${bidLabel(R.high)}.`
+    : `${sideName(bt)} has made ${bidLabel(R.high)}.`;
   return `<div class="box decided">
-    <div class="verdict ${d.kind === 'made' ? (mine ? 'good' : 'bad') : (mine ? 'bad' : 'good')}">Round decided</div>
-    <p>${d.kind === 'set'
-      ? `${sideName(bt)} can no longer reach ${bidLabel(R.high)}.`
-      : `${sideName(bt)} has made ${bidLabel(R.high)}.`} Remaining cards:</p>
-    <div class="dec-list">${rows}</div></div>`;
+    <div class="verdict ${d.kind === 'made' ? (mine ? 'good' : 'bad') : (mine ? 'bad' : 'good')}">${d.why === 'last' ? 'All 8 pidi played' : 'Round decided'}</div>
+    <p>${said}</p>
+    ${R.lastTrick ? pidiHTML(R.lastTrick) : ''}
+    ${rows ? `<p class="muted small">Cards left in hand:</p><div class="dec-list">${rows}</div>` : ''}
+    ${NET.on ? '<p class="muted small center">The result follows in a few seconds.</p>'
+             : '<div class="row end"><button class="btn primary" data-act="seeResult">See result</button></div>'}</div>`;
 }
 
 function namesHTML() {
@@ -774,7 +798,8 @@ function soloRoundHTML() {
         ? seatList().filter(s => G.joker[s] > 0).map(s => `${who(s)}${G.joker[s] > 1 ? ' ×' + G.joker[s] : ''}`).join(', ')
         : '<span class="muted">none</span>'}</dd></div>
     </dl>
-    <div class="row end"><button class="btn ghost" data-act="log">Log</button><button class="btn primary" data-act="next">Next round</button></div></div>`;
+    ${NET.on ? roundWaitHTML() : ''}
+    <div class="row end"><button class="btn ghost" data-act="log">Log</button><button class="btn primary" data-act="next" ${NET.on && NET.msg && NET.msg.seats[NET.msg.you].ready ? 'disabled' : ''}>Next round</button></div></div>`;
 }
 
 function roundHTML() {
@@ -822,7 +847,7 @@ function rulesHTML() {
   const tabs = `<div class="seg rtabs" role="tablist">${['56', '28', 'tp'].map(id =>
     `<button class="segbtn ${g === id ? 'on' : ''}" data-rules="${id}">${id === 'tp' ? 'Thani Pidi' : id}</button>`).join('')}</div>`;
   const body = g === '28' ? rules28HTML() : g === 'tp' ? rulesTPHTML() : rules56HTML();
-  return `<div class="box rules"><h2>How to play</h2>${tabs}${body}
+  return `<div class="box rules"><h2>How to play</h2>${tabs}${body}${friendsRulesHTML()}
   <div class="row end"><button class="btn primary" data-act="back">Got it</button></div></div>`;
 }
 
@@ -870,19 +895,25 @@ function rules56HTML() {
   <p>The winning bidder places one card face-down. Its suit is the secret trump. They may instead choose no trump, which is announced to everyone at once, so nobody can ask for a thuruppu that round. That card stays locked until the trump is revealed, unless it is their last card. Everyone then gets 4 more cards.</p>
   <p>The bidder cannot play a thuruppu card without revealing it: no leading or discarding one while it is hidden. They may still follow suit when someone else leads that suit. If only thuruppu cards are left, playing one reveals it.</p>
   <h3>Play</h3>
-  <p>Eight tricks. Follow the led suit if you can. If you can't, discard, or tap <b>Reveal thuruppu</b>: the trump is shown to everyone and you must play a trump if you hold one. If the bidder reveals it, they cut with the face-down card itself. Trumps count only once revealed. The highest trump wins the trick, otherwise the highest card of the led suit.</p>
-  <p>Once the result is certain, the round ends early and everyone's remaining cards are shown: when the bidding team can no longer reach its bid, or when it has made the bid and a COT is no longer possible.</p>
+  <p>Eight tricks. Follow the led suit if you can. Tap <b>Last pidi</b> to see the previous trick again. If you can't, discard, or tap <b>Reveal thuruppu</b>: the trump is shown to everyone and you must play a trump if you hold one. If the bidder reveals it, they cut with the face-down card itself. Trumps count only once revealed. The highest trump wins the trick, otherwise the highest card of the led suit.</p>
+  <p>At the end of a round the last trick stays on screen until you tap <b>See result</b> (online, for a few seconds). Once the result is certain, the round ends early and everyone's remaining cards are shown: when the bidding team can no longer reach its bid, or when it has made the bid and a COT is no longer possible.</p>
   <h3>Scoring</h3>
   <p>If the bidding team takes at least its bid it scores 1 (28–39), 2 (40–47), 3 (48–55) or 4 (56). If it falls short, the other team scores 2 (28–39), 3 (40–47), 4 (48–55) or 5 (56). Thani scores the same as 56. A COT scores 2 if made and 3 to the other team if not.</p>
   <p><b>First to 12</b> (Scoring setting): game points add up and the first team to ${TARGET} wins the match.</p>
   <p><b>Kitty &amp; Joker</b>: each team starts with a kitty of 7 cards. After each round the losing team pays the winners as many kitty cards as the game points. A team can play on with an empty kitty (14 · 0) and win cards back. Only when a team loses a round and <b>can't pay in full</b> (it owes more cards than it has) does it get a <b>Joker</b> on every member (Jokers add up), and the kitty is shared out 7 and 7 again. The Joker count in the top bar is the team's Jokers right now; each player's own Jokers show on their seat. Kitty cards are in team colours: a team that pays gives back the other team's cards first, so a kitty of 10 shows as 7 of its own colour plus 3 won. To remove Jokers, the team must win the bidding and make the bid (any bid, Thani or a made COT): in the very first round after its latest Joker, every member removes one; after that, only the player who made the winning bid removes one of their own.</p>
   <p><b>Career score</b> (in the menu and the round summary): every round's game points keep adding up in the background, whichever scoring you play. A new Ace draw starts it again.</p>
+`;
+}
+
+/** Shown under every game's rules. */
+function friendsRulesHTML() {
+  return `
   <h3 id="friendsHelp">Playing with friends</h3>
-  <p>Online tables play 56 for now; 28 and Thani Pidi online are coming. Up to 6 people can play at one table, each on their own phone or computer. Empty seats are played by bots, so 2 to 6 people works. You need an internet connection; playing against the bots works offline as before.</p>
-  <p><b>1. Create a table.</b> Tap <b>Play with friends</b>, type your name (everyone at the table sees it), and tap <b>Create a table</b>. You get a 4-letter table code, such as <b>KX7P</b>. You are the <b>host</b>.</p>
+  <p>All three games can be played online: up to 6 people at a 56 table, 4 at a 28 table and 3 at a Thani Pidi table, each on their own phone or computer. Empty seats are played by bots, so even 2 people can play. You need an internet connection; playing against the bots works offline as before.</p>
+  <p><b>1. Create a table.</b> Tap <b>Play with friends</b>, type your name (everyone at the table sees it), and tap <b>Create a table</b>. The table plays the game you opened. You get a 4-letter table code, such as <b>KX7P</b>. You are the <b>host</b>.</p>
   <p><b>2. Invite.</b> Tap <b>Share…</b> to send the invite on WhatsApp or any other app. It contains a link and the code. Or tap <b>Copy code</b> and tell people the code.</p>
   <p><b>3. Join.</b> Friends tap the link to play in their browser (iPhone too), or open the app, tap <b>Play with friends</b>, type their name and the code, and tap <b>Join</b>. Everyone who joins appears in a seat. Seats left empty are bots.</p>
-  <p><b>4. Start.</b> Only the host chooses the <b>scoring</b>, the <b>teams</b> (drawn with Aces, or as seated: seats 1, 3, 5 against 2, 4, 6; tap an empty seat to move) and the <b>bot speed</b>, then taps <b>Start</b>. The host can change the bot speed during the game from the menu. Others can still join a game in progress by taking a bot's seat.</p>
+  <p><b>4. Start.</b> Only the host chooses the <b>scoring</b>, the <b>teams</b> (drawn with Aces, or as seated: every other seat is one team; tap an empty seat to move) and the <b>bot speed</b> (Thani Pidi has no teams and always uses kitty cards), then taps <b>Start</b>. The host can change the bot speed during the game from the menu. Others can still join a game in progress by taking a bot's seat.</p>
   <p><b>Your turn.</b> You have <b>45 seconds</b> for each turn; after that a bot plays that one turn for you. Miss two turns in a row and a bot takes over your seat until you tap <b>I'm back</b>. After each round, the next one starts when everyone taps <b>Next round</b>, or after 25 seconds.</p>
   <p><b>If you drop out.</b> If your phone loses signal or you close the app, the game carries on: your turns wait only 12 seconds, then a bot plays them. Open the game again and tap <b>Play with friends → Rejoin table</b> (or open the link again) to take your seat back with your own cards. If everyone leaves, the table pauses after 45 seconds and carries on when someone returns.</p>
   <p><b>Leaving.</b> Use <b>Leave table</b> in the menu. If the host leaves, another player becomes host. A table closes by itself after a day without play.</p>`;
@@ -926,13 +957,23 @@ function onAction(act) {
     case 'drawstart': finishDraw(); return;
     case 'resume': { const s = loadSaved(); if (s) resume(s); else startMatch(); return; }
     case 'menu': openOverlay('menu'); return;
+    case 'lastPidi':                                    // look at the previous trick again; bots wait offline
+      if (!R || !R.lastTrick) return;
+      UI.peek = R.lastTrick;
+      if (!NET.on) clearTimeout(timer);
+      openOverlay('lastpidi'); return;
+    case 'seeResult': {
+      const st = !NET.on && R && nextStep();
+      if (st && st.kind === 'decided') { UI.overlay = null; st.run(); update(); }
+      return;
+    }
     case 'home':                                        // back to the list of games (the match stays saved)
       clearTimeout(timer); save();
       UI.overlay = 'home'; overlayReturn = null; renderOverlay(); return;
-    case 'rules': UI.rulesGame = NET.on ? '56' : GAME; openOverlay('rules'); return;
+    case 'rules': UI.rulesGame = GAME; openOverlay('rules'); return;
     case 'log': case 'names': openOverlay(act); return;
     case 'friendsHelp': {     // How to play, opened at the "Playing with friends" part
-      UI.rulesGame = '56';
+      UI.rulesGame = GAME;
       openOverlay('rules');
       const h = document.getElementById('friendsHelp');
       if (h) h.scrollIntoView({ block: 'start' });
@@ -1091,7 +1132,7 @@ function myPid() {
 }
 const onlineName = () => lsGet(ONAME_KEY) || (!NET.on && NAMES[0] !== 'You' ? NAMES[0] : '');
 const savedTable = () => { try { return JSON.parse(lsGet(ONLINE_KEY) || 'null'); } catch (e) { return null; } };
-const netSeat = p => NET.msg && NET.msg.seats[(p + NET.msg.you) % 6];
+const netSeat = p => NET.msg && NET.msg.seats[(p + NET.msg.you) % NET.msg.seats.length];
 function netSend(m) { try { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify(m)); } catch (e) { /* reconnects */ } }
 
 /** A move by you: to the server when online, straight to the engine when playing the bots. */
@@ -1110,7 +1151,7 @@ async function createTable() {
   if (!name) return;
   UI.netErr = null; UI.netBusy = true; renderOverlay();
   try {
-    const res = await fetch(serverURL() + '/rooms', { method: 'POST' });
+    const res = await fetch(`${serverURL()}/rooms?game=${GAME}`, { method: 'POST' });
     if (!res.ok) throw new Error('server ' + res.status);
     const { code } = await res.json();
     openTable(code);
@@ -1137,7 +1178,6 @@ function readOnlineName() {
 function openTable(code) {
   clearTimeout(timer);
   if (G && !NET.on) save();                   // keep the game against the bots for later
-  if (GAME !== '56') setGame('56');           // online tables play 56 (for now)
   Object.assign(NET, { on: true, code, msg: null, retry: 0, leaving: false, round: 0 });
   lsSet(ONLINE_KEY, JSON.stringify({ code }));
   UI.netErr = null; UI.netBusy = true;
@@ -1152,7 +1192,7 @@ function connect() {
   NET.ws = ws;
   ws.onopen = () => {
     NET.status = 'open'; NET.retry = 0;
-    netSend({ t: 'hello', pid: myPid(), name: onlineName() });
+    netSend({ t: 'hello', pid: myPid(), name: onlineName(), games: true });
     clearInterval(NET.ping);
     NET.ping = setInterval(() => netSend({ t: 'ping' }), 25000);
     if (G) renderSheet();
@@ -1204,6 +1244,8 @@ function onNetMessage(m) {
   }
   if (m.t !== 'room') return;
   NET.msg = m; UI.netBusy = false;
+  const table = m.variant || '56';
+  if (table !== GAME) setGame(table);          // the table decides the game, whichever one you came from
   NET.deadline = m.turnLeft != null ? Date.now() + m.turnLeft : null;
   NET.nextAt = m.nextLeft != null ? Date.now() + m.nextLeft : null;
   if (m.phase === 'lobby') {
@@ -1212,17 +1254,18 @@ function onNetMessage(m) {
     return;
   }
   // Playing: show the table from our seat.
-  NAMES = [0, 1, 2, 3, 4, 5].map(i => m.seats[(i + m.you) % 6].name);   // real names for everyone, you included
+  NAMES = m.seats.map((_, i) => m.seats[(i + m.you) % m.seats.length].name);   // real names for everyone, you included
   TEAMS = { drawn: true, black: m.black };
   applyTeams();
   const g = m.game;
   g.R.played = new Set();
-  useGame(g);                                  // also picks the game's rules (56 online for now)
+  useGame(g);                                  // also picks the game's rules
   if (g.roundNo !== NET.round) { NET.round = g.roundNo; UI.sel = null; UI.bidPick = null; UI.ntAsk = false; UI.cotArm = null; }
   const R = g.R;
   const passing = ['lobby', 'friends', 'intro', 'decided', 'round', null];
-  if (R.phase === 'roundEnd') { if (passing.includes(UI.overlay)) UI.overlay = 'round'; }
-  else if (R.busy && R.decided) { if (passing.includes(UI.overlay)) UI.overlay = 'decided'; }
+  const over = passing.includes(UI.overlay) || UI.overlay === 'lastpidi';   // the round's end replaces a look back
+  if (R.phase === 'roundEnd') { if (over) UI.overlay = 'round'; }
+  else if (R.busy && R.decided) { if (over) UI.overlay = 'decided'; }
   else if (passing.includes(UI.overlay)) UI.overlay = null;
   render();
 }
@@ -1232,8 +1275,9 @@ function shareTable() {
   // Share the page we're on (so the test page shares the test page); the app shares the public page.
   const page = /^https?:$/.test(location.protocol) && location.hostname.endsWith('github.io') ? location.origin + location.pathname : SHARE_PAGE;
   const link = `${page}?room=${code}`;
-  const text = `Join my Thuruppu 56 table! Tap ${link} or open the app and enter code ${code}.`;
-  if (navigator.share) { navigator.share({ title: 'Thuruppu 56', text }).catch(() => { /* cancelled */ }); return; }
+  const title = GAME_INFO[GAME].title;
+  const text = `Join my ${title} table! Tap ${link} or open the app and enter code ${code}.`;
+  if (navigator.share) { navigator.share({ title, text }).catch(() => { /* cancelled */ }); return; }
   window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
 }
 function copyCode() {
@@ -1243,9 +1287,9 @@ function copyCode() {
 function friendsHTML() {
   const saved = savedTable();
   return `<div class="box friends"><h2>Play with friends</h2>
-    <p class="muted">Up to 6 people at one table, on any phone or computer. Empty seats are played by bots.</p>
+    <p class="muted">${GAME_INFO[GAME].title}: up to ${VN().n} people at one table, on any phone or computer. Empty seats are played by bots. A friend's code takes you to whichever game their table plays.</p>
     <label class="field">Your name<input id="onName" maxlength="${NAME_MAX}" autocomplete="nickname" value="${esc(onlineName())}" placeholder="Name shown to the table"></label>
-    <button class="btn primary wide" data-act="createTable" ${UI.netBusy ? 'disabled' : ''}>Create a table</button>
+    <button class="btn primary wide" data-act="createTable" ${UI.netBusy ? 'disabled' : ''}>Create a ${GAME_INFO[GAME].title} table</button>
     <div class="or"><span>or join a friend's table</span></div>
     <div class="row join">
       <input id="onCode" class="code-in" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="CODE" value="${esc(UI.joinCode || '')}">
@@ -1263,26 +1307,27 @@ function lobbyHTML() {
     <div class="row end"><button class="btn ghost" data-act="leaveTable">Leave</button></div></div>`;
   const humans = m.seats.filter(s => s.human).length;
   const host = m.seats.find(s => s.host);
-  const draw = m.settings.teams === 'draw';
+  const size = m.seats.length, v = VN(), draw = m.settings.teams === 'draw';
   const seatRow = (s, i) => {
     const you = i === m.you;
     const tags = [you ? 'you' : '', s.host ? 'host' : '', s.human && !s.connected ? 'offline' : ''].filter(Boolean).map(t => `<em class="lt ${t}">${t}</em>`).join('');
-    return `<button class="lseat ${s.human ? 'human' : 'bot'} ${you ? 'me' : ''} ${draw ? '' : 't' + (i % 2)}" data-seat="${i}" ${s.human ? 'disabled' : ''}>
+    return `<button class="lseat ${s.human ? 'human' : 'bot'} ${you ? 'me' : ''} ${draw || v.solo ? '' : 't' + (i % 2)}" data-seat="${i}" ${s.human ? 'disabled' : ''}>
       <span class="ls-n">${i + 1}</span><span class="ls-name">${s.human ? esc(s.name) : `<span class="muted">Bot · ${esc(s.name)}</span>`}</span>${tags}</button>`;
   };
   const seg = (label, key, opts, cur) => `<div class="seg" role="group" aria-label="${label}"><span>${label}</span>
     ${opts.map(([v, t]) => `<button class="segbtn ${cur === v ? 'on' : ''}" ${m.isHost ? `data-net${key}="${v}"` : 'disabled'}>${t}</button>`).join('')}</div>`;
   return `<div class="box lobby">
+    <h2>${GAME_INFO[GAME].title}</h2>
     <div class="lobby-head"><div><div class="muted small">Table code</div><div class="tcode">${esc(m.code)}</div></div>
       <div class="col"><button class="btn primary" data-act="share">Share…</button><button class="btn ghost small" data-act="copycode">${UI.copied ? 'Copied!' : 'Copy code'}</button></div></div>
     <p class="muted small">Friends open the link, or tap <b>Play with friends</b> in the app and enter the code.${NET.status !== 'open' ? ' <b>Reconnecting…</b>' : ''}</p>
     <div class="lobby-seats">${m.seats.map(seatRow).join('')}</div>
-    <p class="muted small">${draw ? 'Teams are drawn with Aces when the game starts.' : 'Teams as seated: seats 1, 3, 5 against 2, 4, 6. Tap an empty seat to move.'}</p>
-    ${seg('Scoring', 'scoring', [['twelve', 'First to 12'], ['kitty', 'Kitty &amp; Joker']], m.settings.scoring)}
-    ${seg('Teams', 'teams', [['draw', 'Ace draw'], ['seats', 'As seated']], m.settings.teams)}
+    <p class="muted small">${v.solo ? 'Each player for themselves, scored with kitty cards.' : draw ? 'Teams are drawn with Aces when the game starts.' : `Teams as seated: seats ${size === 4 ? '1, 3 against 2, 4' : '1, 3, 5 against 2, 4, 6'}. Tap an empty seat to move.`}</p>
+    ${v.solo ? '' : seg('Scoring', 'scoring', [['twelve', 'First to 12'], ['kitty', 'Kitty &amp; Joker']], m.settings.scoring)}
+    ${v.solo ? '' : seg('Teams', 'teams', [['draw', 'Ace draw'], ['seats', 'As seated']], m.settings.teams)}
     ${speedSeg(m.settings.speed || 'normal', m.isHost ? 'data-netspeed' : null)}
     ${m.isHost
-      ? `<button class="btn primary wide" data-act="startTable">Start: ${humans} ${humans === 1 ? 'player' : 'players'}${humans < 6 ? ` + ${6 - humans} ${6 - humans === 1 ? 'bot' : 'bots'}` : ''}</button>`
+      ? `<button class="btn primary wide" data-act="startTable">Start: ${humans} ${humans === 1 ? 'player' : 'players'}${humans < size ? ` + ${size - humans} ${size - humans === 1 ? 'bot' : 'bots'}` : ''}</button>`
       : `<p class="center">Waiting for ${host ? esc(host.name) : 'the host'} to start…</p>`}
     <div class="row end"><button class="btn ghost" data-act="rules">How to play</button><button class="btn ghost" data-act="leaveTable">Leave table</button></div></div>`;
 }
@@ -1333,7 +1378,7 @@ function sayHTML() {
 /** Shows a reaction beside the seat of whoever sent it, for a few seconds. `seat` is the table seat. */
 function showReaction(seat, id) {
   if (!NET.on || !NET.msg || !REACTIONS[id] || !Number.isInteger(seat)) return;
-  const p = (seat - NET.msg.you + 6) % 6;                     // the table as seen from our seat
+  const n = NET.msg.seats.length, p = (seat - NET.msg.you + n) % n;   // the table as seen from our seat
   if (reactsOff && p !== 0) return;                          // your own always shows, so you see it went
   const box = $('#reacts');
   if (!box) return;
@@ -1370,7 +1415,6 @@ function start(data) {
   serverURL();                                   // remember a ?server= test address before the address is tidied
   const room = new URLSearchParams(location.search).get('room');
   if (room && /^[A-Za-z0-9]{4}$/.test(room)) {
-    if (GAME !== '56') setGame('56');
     UI.joinCode = room.toUpperCase(); UI.overlay = 'friends'; overlayReturn = 'intro';
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
   }
@@ -1397,7 +1441,7 @@ function roundWaitHTML() {
   try {
     // Phone back button: close a panel first; at the table open the menu rather than quitting mid-game.
     App.addListener('backButton', () => {
-      if (UI.overlay === 'decided') return;          // the early-finish reveal moves on by itself
+      if (UI.overlay === 'decided') { onAction('seeResult'); return; }   // online it moves on by itself
       if (UI.overlay && !['home', 'intro', 'round', 'decided', 'lobby'].includes(UI.overlay)) onAction('back');
       else if (G && UI.overlay !== 'intro' && UI.overlay !== 'home') onAction('menu');
       else if (UI.overlay === 'intro' && !NET.on) onAction('home');

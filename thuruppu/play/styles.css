@@ -138,7 +138,7 @@ button { font: inherit; color: inherit; }
   white-space: nowrap;
 }
 .seat .tags { display: flex; gap: 3px; min-height: 0; }
-.tag { font-size: 10px; font-weight: 800; border-radius: 6px; padding: 1px 5px; line-height: 1.4; }
+.tag { font-size: 10px; font-weight: 800; border-radius: 6px; padding: 1px 5px; line-height: 1.4; white-space: nowrap; }
 .tag.dealer { background: var(--text); color: var(--bg); }
 .tag.bidder { background: var(--brass); color: var(--brass-ink); }
 /* Kitty & Joker */
@@ -276,6 +276,14 @@ button { font: inherit; color: inherit; }
 .sheet-title.go { color: var(--brass); }
 .sheet-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 .sheet-head.wait { text-align: center; }
+.sheet-head { position: relative; }
+.lastpidi { position: absolute; top: 0; right: 0; font-size: 12.5px; }
+.sheet-head.wait .lastpidi { position: static; display: block; margin: 4px auto 0; }
+.pidi-won { font-weight: 600; }
+.pidi { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.pidi-card { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 62px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; font-size: 11.5px; }
+.pidi-card.won { border-color: var(--brass); box-shadow: 0 0 0 2px var(--brass); }
+.pidi-card em { font-style: normal; font-size: 10px; font-weight: 800; color: var(--brass); }
 .dots { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle; }
 .dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite; }
 .dots i:nth-child(2) { animation-delay: .2s; }
@@ -541,6 +549,15 @@ button { font: inherit; color: inherit; }
 .react.p4::after, .react.p5::after { left: 16px; }
 .react.p2, .react.p3, .react.p4 { --dy: 30px; }
 .react.p2::after, .react.p3::after, .react.p4::after { top: auto; bottom: 100%; border: 6px solid transparent; border-top: 0; border-bottom-color: #fff; }
+/* 4 seats: p2 is across the table, p3 on the left. 3 seats: p1 and p2 are both along the top. */
+.n4 .react.p2 { --dx: -50%; }
+.n4 .react.p2::after { left: calc(50% - 6px); right: auto; }
+.n4 .react.p3 { --dx: -22px; --dy: calc(-100% - 26px); }
+.n4 .react.p3::after { left: 16px; top: 100%; bottom: auto; border: 6px solid transparent; border-bottom: 0; border-top-color: #fff; }
+.n3 .react.p1 { --dy: 30px; }
+.n3 .react.p1::after { top: auto; bottom: 100%; border: 6px solid transparent; border-top: 0; border-bottom-color: #fff; }
+.n3 .react.p2 { --dx: -22px; }
+.n3 .react.p2::after { left: 16px; right: auto; }
 @keyframes reactIn { from { opacity: 0; scale: .6; } }
 @keyframes reactOut { to { opacity: 0; } }
 .box.say .saygrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }

@@ -36,6 +36,7 @@ const NAME_POOL = [
   'Unni', 'Rajan', 'Suresh', 'Gopan', 'Hari', 'Biju', 'Radha', 'Sindhu', 'Sreeja', 'Ammini', 'Santha',
   'Basheer', 'Rasheed', 'Nazeer', 'Shameer', 'Fathima', 'Suhra',
   'Kuttan', 'Appu', 'Ponnu', 'Nandu',
+  'Keshav', 'Dilip', 'Sumitha', 'Chandran',
 ];
 /** k names from NAME_POOL, none already in `taken`, and no two (or one in `taken`) with the same first letter,
  *  so every circle on the table shows a different letter. */
@@ -274,7 +275,7 @@ function doBid(p, v) {
   if (R.phase === 'bidding') {
     if (R.high > 0 && (R.passes >= V.n - 1 || R.high === topBid())) {
       R.phase = 'trump'; R.turn = R.bidder;
-      log(`Highest bidder: ${pn(R.bidder)} at <b>${R.high}</b>.`);
+      log(`${pn(R.bidder)} ${pv(R.bidder, 'takes', 'take')} the bid at <b>${R.high}</b>.`);
       return;
     }
   } else if (R.high === THANI || (!V.thani && R.high === topBid() && R.raised2) || R.passes >= (R.raised2 ? V.n - 1 : V.n)) {
@@ -304,16 +305,17 @@ function endSecondRound() {
     R.trump = { suit: 'NT', revealed: true, indicator: null, revealedBy: -1 };
     R.notTrump = [];
     R.leader = R.bidder; R.phase = 'play'; R.turn = R.bidder;
+    log(`Bid locked: ${pn(R.bidder)}, <b>Thani</b>.`);
     log(`<b>Thani!</b> ${pn(R.bidder)} must win all 8 tricks alone. No thuruppu; ${V.n === 4 ? 'partner sits' : 'partners sit'} out.`);
   } else if (R.raised2) {
     // The new highest bidder chooses the thuruppu afresh; the old face-down card simply goes back into play.
     R.trump = { suit: null, revealed: false, indicator: null, revealedBy: -1 };
     R.notTrump = [];
     R.phase = 'trump'; R.turn = R.bidder;
-    log(`Highest bidder: ${pn(R.bidder)} at <b>${R.high}</b>; new thuruppu.`);
+    log(`Bid locked: ${pn(R.bidder)} at <b>${R.high}</b>; new thuruppu.`);
   } else {
     R.phase = 'play'; R.turn = R.leader;
-    log(`No raise. ${pn(R.leader)} ${pv(R.leader, 'leads', 'lead')}.`);
+    log(`Bid locked: ${pn(R.bidder)} at <b>${R.high}</b>. ${pn(R.leader)} ${pv(R.leader, 'leads', 'lead')}.`);
   }
 }
 
@@ -493,13 +495,13 @@ function finishTrick(R) {
   R.plays = []; R.trickNo++; R.busy = false;
   if (R.thani && w !== R.bidder) {             // one lost trick and Thani is over
     log(`${pn(w)} ${pv(w, 'breaks', 'break')} the Thani!`);
-    endRound(); return;
+    finishEarly(R, 'set', 'thani'); return;
   }
   if (R.cot && R.captured[1 - team(R.bidder)] > 0) {   // the other side scored: COT is broken
     log(`${pn(w)} ${pv(w, 'breaks', 'break')} the COT!`);
-    endRound(); return;
+    finishEarly(R, 'set', 'cot'); return;
   }
-  if (R.trickNo === 8) { endRound(); return; }
+  if (R.trickNo === 8) { finishEarly(R, madeBid(R) ? 'made' : 'set', R.thani ? 'thani' : 'last'); return; }
   const decided = decidedResult(R);
   if (decided) { finishEarly(R, decided); return; }
   R.leader = w; R.turn = w;
@@ -519,11 +521,16 @@ function decidedResult(R) {
   return null;
 }
 
-/** Show everyone's remaining cards face-up for a moment, then go to the round summary. */
-function finishEarly(R, kind) {
+const madeBid = R => R.thani ? R.tricksWon[R.bidder] === 8 : R.cot ? R.captured[team(R.bidder)] === V.total : R.captured[team(R.bidder)] >= R.high;
+
+/**
+ * The round is over: hold the table (last trick, and everyone's remaining cards face-up) until the host moves on
+ * to the summary. `why` is set when the cards ran out or a Thani/COT was broken, rather than decided early.
+ */
+function finishEarly(R, kind, why) {
   const bt = team(R.bidder);
-  R.decided = { kind, afterTrick: R.trickNo };
-  log(kind === 'set'
+  R.decided = { kind, why: why || null, afterTrick: R.trickNo };
+  if (!why) log(kind === 'set'
     ? `${tn(bt)} can no longer make ${R.high}. Round decided after trick ${R.trickNo}.`
     : `${tn(bt)} has made ${R.high}. Round decided after trick ${R.trickNo}.`);
   R.busy = true; R.turn = -1;              // nextStep() moves on to the summary after the reveal
@@ -533,7 +540,7 @@ function finishEarly(R, kind) {
 function endRound() {
   const R = G.R;
   const bt = team(R.bidder), got = R.captured[bt], bid = R.high;
-  const made = R.thani ? R.tricksWon[R.bidder] === 8 : R.cot ? got === V.total : got >= bid;
+  const made = madeBid(R);
   let gain, to;
   if (V.solo) { gain = bid >= V.dbl ? 2 : 1; to = made ? 0 : 1; }                      // kitty cards from / to each other player
   else {
@@ -1062,17 +1069,23 @@ function rotTokens(s, me) {
 }
 function viewFor(me) {
   const R = G.R;
-  const rs = p => rotSeat(p, me), rt = t => rotTeam(t, me);
+  // In Thani Pidi the two sides are the bidder and the others, the same from every seat: only seats are turned,
+  // and the kitty is per player.
+  const rs = p => rotSeat(p, me), rt = t => V.solo ? t : rotTeam(t, me);
   const seatArr = a => a && seatList().map(i => a[(i + me) % V.n]);
-  const teamArr = a => a && (me % 2 ? [a[1], a[0]] : a.slice());
+  const teamArr = a => a && (!V.solo && me % 2 ? [a[1], a[0]] : a.slice());
+  const kittyArr = a => V.solo ? seatArr(a) : teamArr(a);
+  const kittyRes = k => k && (V.solo
+    ? { each: k.each, pays: k.pays.map(x => ({ from: rs(x.from), to: rs(x.to), paid: x.paid })), after: seatArr(k.after) }
+    : { paid: k.paid, from: rt(k.from), after: teamArr(k.after) });
   const plays = list => list.map(x => ({ p: rs(x.p), card: x.card, trumpPlay: x.trumpPlay }));
   const open = R.phase === 'roundEnd' || (R.busy && R.decided);          // cards are shown face-up
   const knowsTrump = R.trump.revealed || me === R.bidder || R.phase === 'roundEnd';
   const res = R.result;
   return {
-    score: teamArr(G.score), dealer: rs(G.dealer), roundNo: G.roundNo, mode: G.mode,
+    game: G.game, score: teamArr(G.score), dealer: rs(G.dealer), roundNo: G.roundNo, mode: G.mode,
     log: G.log.map(l => rotTokens(l, me)), bots: seatArr(G.bots || DEFAULT_BOTS),
-    kitty: teamArr(G.kitty), joker: seatArr(G.joker), jokerFresh: teamArr(G.jokerFresh),
+    kitty: kittyArr(G.kitty), joker: seatArr(G.joker), jokerFresh: teamArr(G.jokerFresh),
     R: {
       phase: R.phase, high: R.high, bidder: rs(R.bidder), passes: R.passes, turn: rs(R.turn),
       lastBid: seatArr(R.lastBid), leader: rs(R.leader), trickNo: R.trickNo, busy: R.busy,
@@ -1088,8 +1101,8 @@ function viewFor(me) {
       round2Done: R.round2Done, raised2: R.raised2, shuffle: R.shuffle, botReveal: rs(R.botReveal), played: new Set(),
       result: res && Object.assign({}, res, {
         to: rt(res.to), bt: rt(res.bt), cot: res.cot && { by: rs(res.cot.by), trick: res.cot.trick },
-        kitty: res.kitty && { paid: res.kitty.paid, from: rt(res.kitty.from), after: teamArr(res.kitty.after) },
-        jokerOff: res.jokerOff && res.jokerOff.map(rs), jokerTo: rt(res.jokerTo),
+        kitty: kittyRes(res.kitty),
+        jokerOff: res.jokerOff && res.jokerOff.map(rs), jokerSeats: res.jokerSeats && res.jokerSeats.map(rs), jokerTo: rt(res.jokerTo),
       }),
     },
   };
