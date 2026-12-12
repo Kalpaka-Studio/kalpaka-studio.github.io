@@ -1,0 +1,30 @@
+# Vatapi Ganapatim (Dikshitar), pallavi and four sangatis, notation supplied by the user.
+# Syllables are placed by hand on the first note of each word.
+title:    Vatapi Ganapatim
+composer: Muthuswami Dikshitar
+raga:     Hamsadhwani
+sruti:    C#
+tala:     adi
+nadai:    2
+tempo:    70
+gamaka:   light
+
+gamaka-rules:
+  min-hold: 1              # Ga and Ni held a beat or more get a gamaka
+  max-swings: 2
+
+[Pallavi]
+s: G , , , , , R , , , S , S R S 'N | 'P , R , , , 'N , | R , , , S 'N S R
+l: vā . . . . . tā . . . pi . ga . ṇa . | pa . thim . . . bha . | jē . . . ham . . .
+[Sangati 1]
+s: G , S R G , R , , , S , S R S 'N | 'P , R , , , 'N , R , , , S 'N S R
+l: vā . . . . . tā . . . pi . ga . ṇa . | pa . thim . . . bha . jē . . . ham . . .
+[Sangati 2]
+s: G P G G R S R G R R S 'N G R S 'N | 'P , R , , , 'N , R , , , S 'N S R
+l: vā . . . . . tā . . . pi . ga . ṇa . | pa . thim . . . bha . jē . . . ham . . .
+[Sangati 3]
+s: G , , , P , G , , , R , G R S 'N | 'P , R , , , 'N , R , , , S 'N S R
+l: vā . . . . . tā . . . pi . ga . ṇa . | pa . thim . . . bha . jē . . . ham . . .
+[Sangati 4]
+s: G , P , N , P , G , R , S R S 'N | 'P , R , , , 'N , R , , , S 'N S R
+l: vā . . . . . tā . . . pi . ga . ṇa . | pa . thim . . . bha . jē . . . ham . . .

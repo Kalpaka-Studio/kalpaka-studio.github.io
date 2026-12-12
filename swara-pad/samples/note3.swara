@@ -1,0 +1,44 @@
+# Note 3 in Thisra Eka, transcribed from an image of the "English note".
+# Check the swaras against the source: two cells were hard to read (row 3 cell 3, row 8 cell 3).
+title:    Note 3
+composer: Muthuswami Dikshitar
+raga:     Shankarabharanam
+sruti:    C#
+tala:     eka
+jati:     tisra
+nadai:    2
+tempo:    90
+gamaka:   light            # only Ga, Dha, Ni held for 2 beats or more get gamakas
+
+gamaka-rules:
+  min-hold: 2
+  max-swings: 2
+
+[Row 1]
+s: G , M G R G | P , R , G , | S , , , , , | S , , , , , | N , S' N D N | R' , S' , D , | P , D P G , | M , S' , P ,
+[Row 2]
+s: G G M G R G | P , R , G , | S , , , , , | S , , , , , | N N S' N D N | R' , S' , D , | P , , , P M | G , P , S' ,
+[Row 3]
+s: N , , , D , | G , M , D , | P , , , G , | S , G , P , | D P M , G , | R , 'D , 'N , | S , , , , , | S , , , , ,
+[Row 4]
+s: G , , , R , | G , , , M , | G , , , P , | M2 , , , P , | R , , , R1 , | R , , , G , | R , , , S , | 'N , 'D , 'P ,
+[Row 5]
+s: G , , , R , | G , , , P , | M , , , G , | G' , , , R' , | S' , S' , S' , | S' , S' S' G' M' | P , P P P , | P , D , D P
+[Row 6]
+s: M , R , , , | , , 'N S R G | M , M M M , | M , P , G , | S , G , , , | , , , , G M | R , G , P , | , , D , N ,
+[Row 7]
+s: S' , N , D , | P , M , G , | P M G R S 'N | S , S S S , | S , , , , , | S' , , , N , | S' , , , R' , | S' , , , N2 ,
+[Row 8]
+s: N2 , , , P , | N2 , , , D , | N , , , S' , | D , , , M , | M , , , P , | S' , , , N , | G' , , , R' , | R' , , , S' ,
+[Row 9]
+s: S' , , , N , | D , P , M , | D , , , P , | M , M M M , | M , M M G M | P , P P P , | , , R' , S' , | S' , N N N ,
+[Row 10]
+s: N , D , P , | P , M M M , | M , G , G P | P , , , , , | G' , R' , S' , | P , P P P , | G' , R' , S' , | S' , N N N ,
+[Row 11]
+s: N , D , P , | P , M M M , | M , G , G P | P , , , , , | G' , R' , S' , | N , S' , R' , | G' , M' , D , | N , S' , D ,
+[Row 12]
+s: P , G , S , | G G M M R R | P P R R G , | S , , , , , | , , , , , ,
+[Row 13]
+s: S , S G , G | P , P D , D | N2 , N2 D , D | P , P G , , | M , M D , D | S' , S' R' , R' | G' , G' R' , R' | S' , D S' , ,
+[Row 14]
+s: S S S G G G | P P P D D D | N2 N2 N2 D D D | P P P G G G | M M M D D D | S' S' S' R' R' R' | G' G' R' R' R' R' | S' S' D S' , ,

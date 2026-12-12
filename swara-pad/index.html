@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex, nofollow">
+<title>Swara Pad</title>
+<style>
+  html, body { margin:0; height:100%; background:#17120e; color:#f1e6d6; font-family:system-ui,sans-serif;
+    overflow:hidden; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  body { display:flex; flex-direction:column; height:100dvh; }
+  header { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; padding:8px 12px; font-size:14px; }
+  select, button { font:inherit; background:#2b221a; color:inherit; border:1px solid #6b5743; border-radius:8px; padding:6px 10px; }
+  button[aria-pressed="true"] { background:#c8862d; color:#17120e; border-color:#c8862d; }
+  label { display:flex; gap:6px; align-items:center; }
+  input[type=range] { width:90px; accent-color:#c8862d; }
+  #beat { min-width:3em; font-variant-numeric:tabular-nums; color:#e8a94a; }
+  canvas { flex:1; width:100%; min-height:0; touch-action:none; display:block; }
+  #editor { display:none; flex:0 0 44%; min-height:0; flex-direction:column; gap:6px; padding:0 12px 8px; border-bottom:1px solid #4a3a2b; }
+  #editor.open { display:flex; }
+  .ed-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:14px; }
+  #swtext { flex:1; min-height:0; resize:none; background:#120e0a; color:#f1e6d6; border:1px solid #4a3a2b; border-radius:8px; padding:8px;
+    font:15px/1.45 ui-monospace,Menlo,Consolas,monospace; -webkit-user-select:text; user-select:text; tab-size:2; white-space:pre; overflow:auto; }
+  #swmsgs { margin:0; max-height:28%; overflow:auto; font:13px/1.4 ui-monospace,Menlo,Consolas,monospace; white-space:pre-wrap;
+    -webkit-user-select:text; user-select:text; }
+  #swmsgs .e { color:#ff9a8a; } #swmsgs .w { color:#e8c76a; } #swmsgs .ok { color:#9fd8a0; }
+  #draw { display:none; position:fixed; inset:0; z-index:5; flex-direction:column; gap:6px; padding:8px 12px; background:#17120e; font-size:14px; }
+  #draw.open { display:flex; }
+  #dcv { flex:1; width:100%; min-height:0; touch-action:none; background:#211a13; border-radius:8px; }
+  #dname { font:inherit; width:9em; background:#120e0a; color:inherit; border:1px solid #6b5743; border-radius:8px; padding:6px 8px;
+    -webkit-user-select:text; user-select:text; }
+  #dmsg { color:#9fd8a0; min-height:1.4em; }
+</style>
+</head>
+<body>
+<header>
+  <label>Raga <select id="raga"></select></label>
+  <label>Sruti <select id="sruti"></select></label>
+  <label>Sound <select id="voice"><option value="veena">Plucked (veena-like)</option><option value="bow">Sustained (violin-like)</option><option value="flute">Flute-like</option></select></label>
+  <button id="newtone" aria-pressed="true">New tone</button>
+  <button id="snap" aria-pressed="true">Snap to swara</button>
+  <button id="gamaka" aria-pressed="false">Gamaka assist</button>
+  <label>Depth <input id="depth" type="range" min="0" max="1.5" step="0.05" value="1"></label>
+  <label>Speed <input id="speed" type="range" min="2" max="8" step="0.1" value="4.5"></label>
+  <button id="drone" aria-pressed="false">Tambura</button>
+  <button id="tala" aria-pressed="false">Adi tala</button>
+  <label>BPM <input id="bpm" type="range" min="40" max="160" step="1" value="70"><span id="bpmv">70</span></label>
+  <span id="beat"></span>
+  <button id="alap" aria-pressed="false">Play alapana</button>
+  <button id="kriti" aria-pressed="false">Play Vatapi</button>
+  <button id="note3" aria-pressed="false">Play Note 3 (Thisra eka)</button>
+  <button id="edtoggle" aria-pressed="false">Editor</button>
+  <button id="drawbtn">Draw gamaka</button>
+  <span id="phrase"></span>
+</header>
+<section id="editor">
+  <div class="ed-bar">
+    <select id="sample"><option value="">Load an example…</option>
+      <option value="samples/note3.swara">Note 3 (Thisra eka, Shankarabharanam)</option>
+      <option value="samples/vatapi.swara">Vatapi Ganapatim (Hamsadhwani)</option>
+      <option value="samples/gamaka-demo.swara">Gamaka demo (all the marks)</option></select>
+    <button id="swplay" aria-pressed="false">Play</button>
+    <button id="swcheck">Check</button>
+    <span id="swstatus"></span>
+  </div>
+  <textarea id="swtext" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+  <pre id="swmsgs"></pre>
+</section>
+<canvas id="pad"></canvas>
+<section id="draw">
+  <div class="ed-bar">
+    <label>Swara <select id="dswara"></select></label>
+    <label>Length <input id="dlen" type="range" min="0.5" max="4" step="0.1" value="1.6"><span id="dlenv">1.6 s</span></label>
+    <button id="dplay">Play</button>
+    <button id="dclear">Clear</button>
+    <button id="dsmooth" aria-pressed="true">Smooth swings</button>
+    <button id="dclose">Close</button>
+  </div>
+  <canvas id="dcv"></canvas>
+  <div class="ed-bar">
+    <label>Name <input id="dname" value="my-gamaka" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></label>
+    <button id="dsave">Save to notation</button>
+    <label><input id="dall" type="checkbox"> use for every ~ on this swara</label>
+    <label>Open <select id="dopen"><option value="">saved gamaka…</option></select></label>
+  </div>
+  <div id="dmsg"></div>
+</section>
+<script src="swarascript.js"></script>
+<script src="tone.js"></script>
+<script>
+"use strict";
+// Semitones above Sa. "osc" lists swaras that gamaka assist oscillates: [from, to] relative to the swara.
+// These are starting approximations, to be tuned by ear.
+const RAGAS = {
+  "Todi":               { notes:{0:"S",1:"R",3:"G",5:"M",7:"P",8:"D",10:"N"},    osc:{3:[-1,2],8:[-0.3,1.7],10:[-0.2,1.4]} },
+  "Mohanam":            { notes:{0:"S",2:"R",4:"G",7:"P",9:"D"},                 osc:{4:[-1,0.3],9:[-1,0.3]} },
+  "Mayamalavagowla":    { notes:{0:"S",1:"R",4:"G",5:"M",7:"P",8:"D",11:"N"},    osc:{4:[0,1],11:[0,1]} },
+  "Hamsadhwani":        { notes:{0:"S",2:"R",4:"G",7:"P",11:"N"},                osc:{4:[-1,0.3],11:[-0.8,0.3]} },
+  "Shankarabharanam":   { notes:{0:"S",2:"R",4:"G",5:"M",7:"P",9:"D",11:"N"},    osc:{4:[0,0.9,1.6],9:[0,1.3,1.6],11:[0,0.9,1.6]} },
+};
+const SRUTIS = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const $ = id => document.getElementById(id);
+for (const n in RAGAS) $("raga").add(new Option(n, n));
+SRUTIS.forEach((n,i) => $("sruti").add(new Option(n, i)));
+$("sruti").value = 1;
+
+const saHz = () => 130.813 * Math.pow(2, +$("sruti").value / 12) * (+$("sruti").value > 6 ? 0.5 : 1);
+const hz = semi => saHz() * Math.pow(2, semi / 12);
+const raga = () => RAGAS[$("raga").value];
+const on = id => $(id).getAttribute("aria-pressed") === "true";
+
+// ---------- audio (native nodes only: AudioWorklet is unavailable over plain http) ----------
+let ac, master, wet, waves = {};
+// Body resonances of each instrument: [filter type, Hz, dB, Q]. They stay put while the pitch moves.
+const BODY = {
+  veena: [["peaking", 220, 4, 1.1], ["peaking", 950, 3, 0.9], ["highshelf", 4200, -7, 0.7]],
+  bow:   [["peaking", 290, 5, 2.5], ["peaking", 520, 4, 2], ["peaking", 1300, -4, 1.2], ["peaking", 2700, 6, 1.1], ["lowpass", 6000, 0, 0.6]],
+  flute: [["peaking", 850, 2, 0.8], ["lowpass", 5200, 0, 0.6]],
+};
+const render = (kind, line, saHz_, sr, notes, tail) => kind === "veena"
+  ? Tone.veena(line, STEP, saHz_, sr, notes, tail) : Tone.blown(kind, line, STEP, saHz_, sr, notes, tail);
+// A source for a rendered buffer, coloured by that instrument's body.
+function modelSource(kind, samples) {
+  const buffer = ac.createBuffer(1, samples.length, ac.sampleRate);
+  buffer.getChannelData(0).set(samples);
+  const src = ac.createBufferSource(); src.buffer = buffer;
+  let out = src;
+  for (const [type, freq, db, q] of BODY[kind]) {
+    const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = freq; b.gain.value = db;
+    b.Q.value = type === "lowpass" ? 20 * Math.log10(q) : q;   // Web Audio takes lowpass Q in dB
+    out.connect(b); out = b;
+  }
+  return { src, out };
+}
+function audio() {
+  if (!ac) {
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+    ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint:"interactive" });
+    const comp = ac.createDynamicsCompressor();
+    master = ac.createGain(); master.gain.value = 0.7;
+    master.connect(comp); comp.connect(ac.destination);
+    const reverb = ac.createConvolver();
+    reverb.buffer = Tone.room(ac);
+    wet = ac.createGain(); wet.gain.value = on("newtone") ? 0.3 : 0;
+    master.connect(reverb); reverb.connect(wet); wet.connect(comp);
+    const make = amp => {
+      const re = new Float32Array(32), im = new Float32Array(32);
+      for (let n = 1; n < 32; n++) im[n] = amp(n);
+      return ac.createPeriodicWave(re, im);
+    };
+    waves.veena = make(n => Math.abs(Math.sin(n * Math.PI / 7)) / n + 0.15 / n);
+    waves.bow   = make(n => 1 / n);
+    waves.flute = make(n => [0,1,0.25,0.1,0.04][n] || 0);
+    waves.drone = make(n => (n < 20 ? 0.6 : 0.2) / Math.sqrt(n));
+  }
+  if (ac.state !== "running") ac.resume();
+  return ac;
+}
+
+// Touch playing with the models: render one long note, then bend it by changing the playback rate.
+function startModel(semi) {
+  const a = audio(), t = a.currentTime, f = hz(semi), kind = $("voice").value;
+  const seconds = kind === "veena" ? 8 : 20;
+  const { src, out } = modelSource(kind, render(kind, new Float32Array(seconds / STEP), f, a.sampleRate, [{ t: 0 }], 0));
+  const amp = a.createGain();
+  out.connect(amp); amp.connect(master);
+  src.start(t);
+  return {
+    pitch(s) { src.playbackRate.setTargetAtTime(hz(s) / f, a.currentTime, 0.012); },
+    stop() { const n = a.currentTime; amp.gain.setTargetAtTime(0, n, kind === "veena" ? 0.12 : 0.06); src.stop(n + 1); }
+  };
+}
+
+function startVoice(semi) {
+  if (on("newtone")) return startModel(semi);
+  const a = audio(), t = a.currentTime, kind = $("voice").value;
+  const osc = a.createOscillator(), filt = a.createBiquadFilter(), amp = a.createGain();
+  const f = hz(semi);
+  osc.setPeriodicWave(waves[kind]);
+  osc.frequency.setValueAtTime(f, t);
+  filt.type = "lowpass";
+  amp.gain.setValueAtTime(0, t);
+  if (kind === "veena") {
+    filt.Q.value = 2;
+    filt.frequency.setValueAtTime(Math.min(f * 18, 9000), t);
+    filt.frequency.setTargetAtTime(f * 3, t, 0.35);
+    amp.gain.linearRampToValueAtTime(0.5, t + 0.005);
+    amp.gain.setTargetAtTime(0.0001, t + 0.01, 1.3);
+  } else {
+    filt.frequency.value = kind === "bow" ? 2600 : 3500;
+    amp.gain.linearRampToValueAtTime(kind === "bow" ? 0.28 : 0.4, t + 0.07);
+  }
+  osc.connect(filt); filt.connect(amp); amp.connect(master);
+  osc.start(t);
+  return {
+    pitch(s) { osc.frequency.setTargetAtTime(hz(s), a.currentTime, 0.012); },
+    stop() {
+      const n = a.currentTime;
+      if (amp.gain.cancelAndHoldAtTime) amp.gain.cancelAndHoldAtTime(n);
+      else { amp.gain.cancelScheduledValues(n); amp.gain.setValueAtTime(amp.gain.value, n); }
+      amp.gain.setTargetAtTime(0, n, kind === "veena" ? 0.12 : 0.05);
+      osc.stop(n + 1);
+    }
+  };
+}
+
+// ---------- alapana ----------
+// Each note: [semitones above Sa, seconds, mark]. "~" = oscillate (raga's gamaka), "/" = long slide into the note.
+const ALAPANA = {
+  "Todi": [
+    [[3,3.4,"~"],[1,0.8],[0,2.4]],
+    [[-2,0.6,"~"],[-4,1.6,"~"],[-2,0.7],[0,0.4],[1,0.5],[3,2.4,"~"],[1,0.7],[0,2]],
+    [[-4,0.5],[-2,0.5],[0,0.5],[1,0.5],[3,1.6,"~"],[5,0.6],[3,2,"~"],[1,0.8],[0,1.8]],
+    [[3,1.2,"~"],[5,0.5],[8,2.6,"~"],[5,0.5],[3,1.8,"~"],[1,0.4],[3,1.2,"~"],[1,0.6],[0,2]],
+    [[3,0.8,"~"],[5,0.6],[7,2.4,"/"],[8,1.2,"~"],[7,0.8],[5,0.5],[8,1.4,"~"],[10,2,"~"]],
+    [[5,0.4],[8,0.8,"~"],[10,0.8,"~"],[12,3,"/"]],
+    [[10,0.5],[12,0.5],[13,0.7],[15,2.4,"~"],[13,0.8],[12,2],[10,0.7,"~"],[8,2.2,"~"]],
+    [[10,0.5,"~"],[8,0.5],[7,0.9],[5,0.6],[3,2.2,"~"],[1,0.9],[0,1],[-2,0.8,"~"],[-4,1.2,"~"],[-2,0.7],[0,3.5,"/"]],
+  ],
+  "Mohanam": [
+    [[0,2],[2,0.6],[4,1.8,"~"],[2,0.7],[0,2]],
+    [[-3,1],[0,0.6],[2,0.5],[4,1.4,"~"],[7,1.2],[4,1.2,"~"],[2,0.6],[0,2]],
+    [[4,0.6],[7,0.6],[9,2,"~"],[7,0.6],[4,1.4,"~"],[2,0.6],[0,1.8]],
+    [[7,0.6],[9,0.6],[12,2.4,"/"],[9,0.8,"~"],[7,1.2],[4,1.2,"~"],[2,0.6],[0,2]],
+    [[12,0.5],[14,0.6],[16,2.4,"~"],[14,0.7],[12,1.6],[9,0.8,"~"],[7,0.8],[4,1.2,"~"],[2,0.6],[0,3,"/"]],
+  ],
+  "Mayamalavagowla": [
+    [[0,2],[1,0.6],[4,2,"~"],[5,0.6],[4,1,"~"],[1,0.7],[0,2]],
+    [[-1,0.7,"~"],[-4,1.2],[-1,0.6],[0,0.5],[1,0.6],[4,1.8,"~"],[1,0.8],[0,2]],
+    [[4,0.6,"~"],[5,0.6],[7,1.4],[8,2.2],[7,0.8],[5,0.7],[4,1.6,"~"],[1,0.7],[0,1.8]],
+    [[7,0.6],[8,0.6],[11,1.8,"~"],[12,2.6,"/"],[11,0.8,"~"],[8,1.2],[7,1.2],[5,0.7],[4,1.4,"~"],[1,0.7],[0,3]],
+    [[12,0.5],[13,0.6],[16,2,"~"],[17,0.7],[16,1.2,"~"],[13,0.8],[12,1.4],[11,0.8,"~"],[8,1.4],[7,1],[4,1.6,"~"],[1,0.7],[0,3.2,"/"]],
+  ],
+  "Hamsadhwani": [
+    [[0,2],[2,0.6],[4,1.8,"~"],[2,0.7],[0,2]],
+    [[-1,0.8,"~"],[0,0.5],[2,0.6],[4,0.8],[7,1.8],[4,1,"~"],[2,0.7],[0,2]],
+    [[4,0.6],[7,0.6],[11,2.2,"~"],[7,0.9],[4,1.4,"~"],[2,0.7],[0,1.8]],
+    [[7,0.5],[11,0.7,"~"],[12,2.4,"/"],[14,0.6],[16,1.6,"~"],[14,0.7],[12,1],[11,0.8,"~"],[7,1.2],[4,1.2,"~"],[2,0.6],[0,3,"/"]],
+  ],
+  "Shankarabharanam": [
+    [[0,2],[2,0.7],[4,1.4,"~"],[5,0.6],[7,1.6],[5,0.6],[4,1.2,"~"],[2,0.7],[0,2]],
+    [[-1,0.8,"~"],[-3,1.2],[-1,0.6],[0,0.6],[2,0.6],[4,1.8,"~"],[2,0.8],[0,2]],
+    [[4,0.6],[5,0.6],[7,1.2],[9,2,"~"],[7,0.8],[5,0.6],[4,1.4,"~"],[2,0.7],[0,1.8]],
+    [[7,0.6],[9,0.6],[11,1.6,"~"],[12,2.4,"/"],[14,0.6],[16,1.6,"~"],[17,0.7],[16,1.2,"~"],[14,0.7],[12,1],[11,0.8,"~"],[9,1.2],[7,1],[5,0.6],[4,1.4,"~"],[2,0.7],[0,3.2,"/"]],
+  ]
+};
+// Vatapi Ganapatim, Hamsadhwani, Adi tala. Each note: [semitones above Sa, beats (aksharas), mark, syllable].
+// Notation as supplied by the user: one token per half-beat, "," extends the previous swara, "|" is ignored.
+// A dot below a letter means lower octave. Each line is two avartanas (16 beats).
+const KRITI_RAW = [
+  ["Pallavi",   "G , , , , , R , , , S , S R S Ṇ | P̣ , R , , , Ṇ , | R , , , S Ṇ S R"],
+  ["Sangati 1", "G , S R G , R , , , S , S R S Ṇ | P̣ , R , , , Ṇ , R , , , S Ṇ S R"],
+  ["Sangati 2", "G P G G R S R G R R S Ṇ G R S Ṇ | P̣ , R , , , Ṇ , R , , , S Ṇ S R"],
+  ["Sangati 3", "G , , , P , G , , , R , G R S Ṇ | P̣ , R , , , Ṇ , R , , , S Ṇ S R"],
+  ["Sangati 4", "G , P , N , P , G , R , S R S Ṇ | P̣ , R , , , Ṇ , R , , , S Ṇ S R"],
+];
+// Syllable placement by half-beat position within a line (approximate: the supplied lyric row has fewer slots).
+const KRITI_SYL = { 0:"vā", 6:"tā", 10:"pi", 12:"ga", 14:"ṇa", 16:"pa", 18:"thim", 22:"bha", 24:"jē", 28:"ham" };
+// General notation parser. Tokens: S R G M P D N, optional variant digit (R1 M2 N2...), "'" before = lower
+// octave, "'" after = upper octave, dot below/above also accepted; "," extends the previous swara by half a beat.
+// Without a digit: R2 G3 M1 D2 N3.
+const SWARA_TABLE = { S:{0:0}, R:{0:2,1:1,2:2,3:3}, G:{0:4,1:2,2:3,3:4}, M:{0:5,1:5,2:6}, P:{0:7}, D:{0:9,1:8,2:9,3:10}, N:{0:11,1:9,2:10,3:11} };
+function parseNotation(text, label) {
+  const toks = text.normalize("NFD").split(/[\s|]+/).filter(Boolean), notes = [];
+  toks.forEach((t, u) => {
+    if (t === ",") { notes[notes.length - 1][1] += 0.5; return; }
+    const m = /^(')?([SRGMPDN])(\d)?(')?([̣̇])?$/.exec(t);
+    if (!m) throw new Error("Bad notation token: " + t);
+    const oct = (m[1] || m[5] === "̣") ? -12 : (m[4] || m[5] === "̇") ? 12 : 0;
+    notes.push([SWARA_TABLE[m[2]][m[3] || 0] + oct, 0.5, "", label(u, t)]);
+  });
+  return notes;
+}
+// Mark held notes of the given swara classes as oscillating (ranges come from the raga's osc table).
+function addGamakas(notes, classes, minBeats) {
+  notes.forEach(n => { if (classes.includes(((n[0] % 12) + 12) % 12) && n[1] >= minBeats) n[2] = "~"; });
+  return notes;
+}
+const KRITI = KRITI_RAW.map(([sec, text]) => [sec, addGamakas(parseNotation(text, u => KRITI_SYL[u] || ""), [4, 11], 1)]);
+
+// Note 3, Thisra Eka (3 beats per cell, 6 half-beat units), transcribed from an image: "English note" attributed
+// to Muthuswami Dikshitar. Cells are separated by "|".
+const NOTE3_RAW = [
+  "G , M G R G | P , R , G , | S , , , , , | S , , , , , | N , S' N D N | R' , S' , D , | P , D P G , | M , S' , P ,",
+  "G G M G R G | P , R , G , | S , , , , , | S , , , , , | N N S' N D N | R' , S' , D , | P , , , P M | G , P , S' ,",
+  "N , , , D , | G , M , D , | P , , , G , | S , G , P , | D P M , G , | R , 'D , 'N , | S , , , , , | S , , , , ,",
+  "G , , , R , | G , , , M , | G , , , P , | M2 , , , P , | R , , , R1 , | R , , , G , | R , , , S , | 'N , 'D , 'P ,",
+  "G , , , R , | G , , , P , | M , , , G , | G' , , , R' , | S' , S' , S' , | S' , S' S' G' M' | P , P P P , | P , D , D P",
+  "M , R , , , | , , 'N S R G | M , M M M , | M , P , G , | S , G , , , | , , , , G M | R , G , P , | , , D , N ,",
+  "S' , N , D , | P , M , G , | P M G R S 'N | S , S S S , | S , , , , , | S' , , , N , | S' , , , R' , | S' , , , N2 ,",
+  "N2 , , , P , | N2 , , , D , | N , , , S' , | D , , , M , | M , , , P , | S' , , , N , | G' , , , R' , | R' , , , S' ,",
+  "S' , , , N , | D , P , M , | D , , , P , | M , M M M , | M , M M G M | P , P P P , | , , R' , S' , | S' , N N N ,",
+  "N , D , P , | P , M M M , | M , G , G P | P , , , , , | G' , R' , S' , | P , P P P , | G' , R' , S' , | S' , N N N ,",
+  "N , D , P , | P , M M M , | M , G , G P | P , , , , , | G' , R' , S' , | N , S' , R' , | G' , M' , D , | N , S' , D ,",
+  "P , G , S , | G G M M R R | P P R R G , | S , , , , , | , , , , , ,",
+  "S , S G , G | P , P D , D | N2 , N2 D , D | P , P G , , | M , M D , D | S' , S' R' , R' | G' , G' R' , R' | S' , D S' , ,",
+  "S S S G G G | P P P D D D | N2 N2 N2 D D D | P P P G G G | M M M D D D | S' S' S' R' R' R' | G' G' R' R' R' R' | S' S' D S' , ,",
+];
+// Light gamakas only: Ga, Dha and Ni held for two beats or more.
+const NOTE3 = NOTE3_RAW.map((text, i) => ["Row " + (i + 1), addGamakas(parseNotation(text, (u, t) => t), [4, 9, 11], 2)]);
+let alap = null;   // { set, osc, amp, line, start, timer, labels?, starts? }
+const STEP = 0.005;
+const swaraName = s => raga().notes[((s % 12) + 12) % 12] + (s >= 12 ? "̇" : s < 0 ? "̣" : "");
+
+// Player options; SwaraScript files can change them with a gamaka-rules block.
+const PL_DEFAULT = { maxSwings: 2, ease: 0.2, glide: 0.2 };
+let PL = Object.assign({}, PL_DEFAULT);
+
+// Value of a list of [time 0..1, offset] points at u, smoothly (cosine) or linearly.
+function curveAt(pts, u, smooth) {
+  if (u <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) {
+    if (u <= pts[i][0]) {
+      const a = pts[i - 1], b = pts[i], f = (u - a[0]) / ((b[0] - a[0]) || 1);
+      return a[1] + (b[1] - a[1]) * (smooth ? 0.5 - 0.5 * Math.cos(Math.PI * f) : f);
+    }
+  }
+  return pts[pts.length - 1][1];
+}
+
+// Turn one phrase into a continuous pitch line, sampled every STEP seconds.
+// A note is [semitones, seconds, mark, g, slide]. mark: "~" raga-default gamaka, "/" slide in, "r" rest.
+// g (optional): { type:"osc"|"legacy"|"curve"|"stress"|"none", grace } from SwaraScript.
+function pitchLine(phrase) {
+  const out = [], starts = [];
+  let last = phrase[0][0];
+  for (let idx = 0; idx < phrase.length; idx++) {
+    const [semi, dur, mark, g, slideFlag] = phrase[idx], next = idx + 1 < phrase.length ? phrase[idx + 1][0] : null;
+    starts.push(out.length * STEP);
+    const rest = mark === "r", slide = mark === "/" || slideFlag;
+    const hasGrace = !!(g && g.grace != null && dur > 0.4);
+    const glide = Math.min(slide ? 0.7 : hasGrace ? 0.08 : PL.glide, dur * 0.45);
+    let shape = null, swings = null, maxSw = PL.maxSwings;
+    if (!rest && (mark === "~" || (g && g.type === "legacy"))) {
+      shape = raga().osc[((semi % 12) + 12) % 12] || null;
+      // A one-sided gamaka (e.g. Ga toward Ma) leans toward the next note: Ga before Ri swings toward Ri (Ga-Ri).
+      if (shape && shape[0] === 0 && next !== null && next < semi) shape = [0, -shape[1], shape[2]];
+      if (g && g.swings) swings = g.swings;
+    } else if (!rest && g && g.type === "osc") {
+      shape = [0, g.off, g.skew || 1.6];
+      swings = g.swings || null;
+      if (g.maxSwings) maxSw = g.maxSwings;
+    }
+    // At most maxSwings oscillations per note: a long note gets slower, sustained swings instead of many quick ones.
+    const cycles = swings || Math.max(1, Math.min(maxSw, Math.round((dur - glide) * 2.2)));
+    const n = Math.round(dur / STEP), from = last;
+    for (let i = 0; i < n; i++) {
+      const t = i * STEP;
+      let target = semi;
+      if (shape && t > glide * 0.5) {
+        const u = Math.min(1, (t - glide * 0.5) / (dur - glide * 0.5));
+        // Plain cosine: a smooth, continuous swing with no flat steps; the swing eases in and out at the edges.
+        const swing = 0.5 - 0.5 * Math.cos(2 * Math.PI * cycles * u);
+        const edge = Math.min(1, (t - glide * 0.5) / PL.ease, (dur - t) / PL.ease);
+        // Optional third value skews the swing so the pitch rests near the swara and only touches the far end.
+        const sw = Math.pow(swing, shape[2] || 1);
+        target = semi + Math.max(0, edge) * (shape[0] + (shape[1] - shape[0]) * sw);
+      } else if (!rest && g && g.type === "curve") {
+        const t0 = glide * 0.5, span = g.fixedSec || (dur - t0);
+        target = semi + curveAt(g.pts, Math.max(0, Math.min(1, (t - t0) / span)), g.smooth);
+      } else if (!rest && g && g.type === "stress") {
+        target = semi + g.off * Math.pow(Math.max(0, 1 - t / 0.22), 2);
+      }
+      if (hasGrace) target += g.grace * (t < 0.1 ? 1 : t < 0.2 ? 0.5 + 0.5 * Math.cos(Math.PI * (t - 0.1) / 0.1) : 0);
+      const k = t < glide ? 0.5 - 0.5 * Math.cos(Math.PI * t / glide) : 1;
+      last = from + (target - from) * k;
+      out.push(last);
+    }
+  }
+  return { line: out, starts };
+}
+
+function playPhrase(index) {
+  const phrase = alap.set[index];
+  const { line, starts } = pitchLine(phrase);
+  const a = audio(), len = line.length * STEP, kind = $("voice").value;
+  if (on("newtone")) {   // rendering takes a moment, so read the clock afterwards
+    const notes = starts.map((s, i) => ({ t: s, rest: phrase[i][2] === "r" }));
+    const { src, out } = modelSource(kind, render(kind, line, saHz(), a.sampleRate, notes));
+    const gate = a.createGain(), t = a.currentTime + 0.1;
+    out.connect(gate); gate.connect(master);
+    src.start(t);
+    return follow(index, src, gate, line, starts, t, len);
+  }
+  const t = a.currentTime + 0.1;
+  const osc = a.createOscillator(), filt = a.createBiquadFilter(), amp = a.createGain();
+  osc.setPeriodicWave(waves[kind]);
+  osc.frequency.setValueCurveAtTime(Float32Array.from(line, hz), t, len);
+  filt.type = "lowpass";
+  filt.frequency.value = kind === "veena" ? 2400 : kind === "bow" ? 2600 : 3500;
+  amp.gain.setValueAtTime(0, t);
+  if (kind === "veena") {
+    starts.forEach((s, i) => {
+      if (phrase[i][2] === "r") { amp.gain.setTargetAtTime(0.0001, t + s, 0.02); return; }
+      amp.gain.setTargetAtTime(0.5, t + s, 0.004);
+      amp.gain.setTargetAtTime(0.06, t + s + 0.025, Math.max(0.5, phrase[i][1] * 0.6));
+    });
+  } else {
+    const level = kind === "bow" ? 0.28 : 0.4;
+    amp.gain.setTargetAtTime(level, t, 0.08);
+    starts.forEach((s, i) => {   // rests: close the gain for their length
+      if (phrase[i][2] !== "r") return;
+      amp.gain.setTargetAtTime(0, t + s, 0.03);
+      amp.gain.setTargetAtTime(level, t + s + phrase[i][1], 0.04);
+    });
+  }
+  amp.gain.setTargetAtTime(0, t + len - 0.15, 0.08);
+  osc.connect(filt); filt.connect(amp); amp.connect(master);
+  osc.start(t); osc.stop(t + len + 0.4);
+  follow(index, osc, amp, line, starts, t, len);
+}
+// Remember what is playing (for the moving marker and Stop) and queue the next phrase.
+function follow(index, osc, amp, line, starts, t, len) {
+  const phrase = alap.set[index];
+  alap.osc = osc; alap.amp = amp; alap.line = line; alap.start = t; alap.starts = starts;
+  if (!alap.labels) $("phrase").textContent = (index + 1) + "/" + alap.set.length + "  " + phrase.map(n => swaraName(n[0])).join(" ");
+  alap.timer = setTimeout(() => {
+    if (index + 1 < alap.set.length) playPhrase(index + 1); else stopAlapana();
+  }, (len + (alap.labels ? 0.2 : 0.9)) * 1000);
+}
+function stopAlapana() {
+  if (!alap) return;
+  clearTimeout(alap.timer);
+  alap.amp.disconnect();
+  try { alap.osc.stop(); } catch (e) {}
+  if (alap.labels) { $("tala").setAttribute("aria-pressed", "false"); talaPattern = ADI; $("tala").textContent = "Adi tala"; }
+  alap = null;
+  PL = Object.assign({}, PL_DEFAULT);
+  $("swplay").textContent = "Play";
+  $("swplay").setAttribute("aria-pressed", "false");
+  $("note3").setAttribute("aria-pressed", "false");
+  $("note3").textContent = "Play Note 3 (Thisra eka)";
+  $("alap").setAttribute("aria-pressed", "false");
+  $("alap").textContent = "Play alapana";
+  $("kriti").setAttribute("aria-pressed", "false");
+  $("kriti").textContent = "Play Vatapi";
+  $("phrase").textContent = "";
+}
+const ADI = [2,0,0,0,1,0,1,0];
+function playPiece(button, sections, ragaName, pattern, talaName, bpm) {
+  if (alap) return stopAlapana();
+  $("raga").value = ragaName;
+  if (bpm) { $("bpm").value = bpm; $("bpmv").textContent = bpm; }
+  audio();
+  talaPattern = pattern; $("tala").textContent = talaName;
+  const beat = 60 / +$("bpm").value, notes = [], labels = [];
+  for (const [sec, line] of sections) for (const n of line) { notes.push([n[0], n[1] * beat, n[2]]); labels.push({ sec, syl: n[3] || "" }); }
+  alap = { set: [notes], labels };
+  $("drone").setAttribute("aria-pressed", "true");
+  button.setAttribute("aria-pressed", "true");
+  button.textContent = "Stop";
+  playPhrase(0);
+  droneNext = 0;
+  $("tala").setAttribute("aria-pressed", "true");
+  talaStep = 0; talaNext = alap.start;
+}
+$("kriti").addEventListener("click", () => playPiece($("kriti"), KRITI, "Hamsadhwani", ADI, "Adi tala"));
+$("note3").addEventListener("click", () => playPiece($("note3"), NOTE3, "Shankarabharanam", [2,0,0], "Thisra eka", 90));
+$("alap").addEventListener("click", () => {
+  if (alap) return stopAlapana();
+  if (!ALAPANA[$("raga").value]) { $("raga").value = "Todi"; }
+  audio();
+  $("drone").setAttribute("aria-pressed", "true");
+  $("alap").setAttribute("aria-pressed", "true");
+  $("alap").textContent = "Stop alapana";
+  alap = { set: ALAPANA[$("raga").value] };
+  playPhrase(0);
+});
+$("raga").addEventListener("change", stopAlapana);
+
+// ---------- tambura and tala, scheduled slightly ahead ----------
+let droneNext = 0, droneStep = 0, talaNext = 0, talaStep = 0, talaPattern = [2,0,0,0,1,0,1,0];
+const droneCache = new Map();
+function droneBuffer(semi) {
+  const f = hz(semi), key = f.toFixed(2);
+  if (!droneCache.has(key)) {
+    const samples = Tone.tambura(f, ac.sampleRate), b = ac.createBuffer(1, samples.length, ac.sampleRate);
+    b.getChannelData(0).set(samples);
+    droneCache.set(key, b);
+  }
+  return droneCache.get(key);
+}
+function pluckDrone(semi, t) {
+  if (on("newtone")) {
+    const src = ac.createBufferSource(); src.buffer = droneBuffer(semi);
+    src.connect(master); src.start(Math.max(t, ac.currentTime));
+    return;
+  }
+  const osc = ac.createOscillator(), osc2 = ac.createOscillator(), filt = ac.createBiquadFilter(), amp = ac.createGain();
+  [osc, osc2].forEach((o, i) => { o.setPeriodicWave(waves.drone); o.frequency.value = hz(semi); o.detune.value = i * 4; o.connect(filt); o.start(t); o.stop(t + 5); });
+  filt.type = "bandpass"; filt.Q.value = 0.7;
+  filt.frequency.setValueAtTime(hz(semi) * 3, t);
+  filt.frequency.linearRampToValueAtTime(hz(semi) * 12, t + 1.5);
+  filt.frequency.linearRampToValueAtTime(hz(semi) * 4, t + 4.5);
+  amp.gain.setValueAtTime(0, t);
+  amp.gain.linearRampToValueAtTime(0.11, t + 0.05);
+  amp.gain.setTargetAtTime(0.0001, t + 0.3, 1.4);
+  filt.connect(amp); amp.connect(master);
+}
+function click(t, strength) {
+  const osc = ac.createOscillator(), amp = ac.createGain();
+  osc.frequency.setValueAtTime(strength > 1 ? 330 : strength ? 260 : 190, t);
+  osc.frequency.exponentialRampToValueAtTime(90, t + 0.1);
+  amp.gain.setValueAtTime(strength > 1 ? 0.6 : strength ? 0.45 : 0.22, t);
+  amp.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+  osc.connect(amp); amp.connect(master); osc.start(t); osc.stop(t + 0.15);
+}
+setInterval(() => {
+  if (!ac) return;
+  const now = ac.currentTime;
+  if (on("drone")) {
+    if (droneNext < now) droneNext = now + 0.05;
+    while (droneNext < now + 0.2) {
+      pluckDrone([-5, 0, 0, -12][droneStep % 4], droneNext);
+      droneStep++; droneNext += 1.1;
+    }
+  }
+  if (alap && alap.clicks) {   // tala clicks of a SwaraScript piece, timed from its own tempo map
+    while (alap.ci < alap.clicks.length && alap.start + alap.clicks[alap.ci].t < now + 0.2) {
+      const c = alap.clicks[alap.ci++], at = alap.start + c.t;
+      click(Math.max(at, now), c.s);
+      setTimeout(() => { if (alap && alap.clicks) $("beat").textContent = "Beat " + c.pos; }, Math.max(0, (at - now) * 1000));
+    }
+  }
+  if (on("tala")) {
+    if (talaNext < now) talaNext = now + 0.05;
+    while (talaNext < now + 0.2) {
+      const b = talaStep % talaPattern.length;
+      click(talaNext, talaPattern[b]);
+      setTimeout(() => { if (on("tala")) $("beat").textContent = "Beat " + (b + 1); }, (talaNext - now) * 1000);
+      talaStep++; talaNext += 60 / +$("bpm").value;
+    }
+  }
+}, 50);
+
+// ---------- playing surface: three rows (tara, madhya, mandra), each Sa to Sa plus margin ----------
+const cv = $("pad"), g = cv.getContext("2d");
+const LO = -1.5, HI = 13.5, ROWS = [12, 0, -12];
+const touches = new Map();
+let W = 0, H = 0;
+function resize() {
+  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
+}
+new ResizeObserver(resize).observe(cv);
+const xOf = s => (s - LO) / (HI - LO) * W;
+const semiOf = x => LO + x / W * (HI - LO);
+
+// All raga swaras within one row's span, as semitones relative to that row's Sa.
+function rowSwaras() {
+  const out = [];
+  for (let s = -1; s <= 13; s++) {
+    const cls = ((s % 12) + 12) % 12;
+    if (cls in raga().notes) out.push({ s, cls, name: raga().notes[cls] });
+  }
+  return out;
+}
+const nearest = s => rowSwaras().reduce((b, n) => Math.abs(n.s - s) < Math.abs(b.s - s) ? n : b);
+
+function position(e) {
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  return { x, y, row: Math.max(0, Math.min(2, Math.floor(y / (r.height / 3)))) };
+}
+cv.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  const p = position(e), raw = semiOf(p.x), base = ROWS[p.row];
+  // Snap to the nearest raga swara, unless the touch lands right on a dotted (non-raga) line.
+  let snapTo = nearest(raw).s;
+  const whole = Math.round(raw);
+  if (Math.abs(raw - whole) < 0.3 && !(((whole % 12) + 12) % 12 in raga().notes)) snapTo = whole;
+  const offset = on("snap") ? snapTo - raw : 0;
+  const t = { row:p.row, base, raw, offset, x:p.x, y:p.y, semi:raw + offset, still:performance.now(), stillRaw:raw };
+  t.voice = startVoice(base + t.semi);
+  touches.set(e.pointerId, t);
+});
+cv.addEventListener("pointermove", e => {
+  const t = touches.get(e.pointerId); if (!t) return;
+  const p = position(e), raw = semiOf(p.x);
+  // The snap correction fades out as the finger travels, so slides stay continuous.
+  t.offset *= Math.max(0, 1 - Math.abs(raw - t.raw) / 1.2);
+  t.raw = raw; t.x = p.x; t.y = p.y;
+  if (Math.abs(raw - t.stillRaw) > 0.2) { t.still = performance.now(); t.stillRaw = raw; }
+});
+const release = e => { const t = touches.get(e.pointerId); if (t) { t.voice.stop(); touches.delete(e.pointerId); } };
+cv.addEventListener("pointerup", release);
+cv.addEventListener("pointercancel", release);
+cv.addEventListener("contextmenu", e => e.preventDefault());
+
+function frame(now) {
+  for (const t of touches.values()) {
+    let s = t.raw + t.offset;
+    const n = nearest(s), shape = raga().osc[n.cls], held = (now - t.still) / 1000 - 0.18;
+    if (on("gamaka") && shape && held > 0 && Math.abs(n.s - s) < 0.6) {
+      const fade = Math.min(1, held / 0.25), depth = +$("depth").value;
+      const swing = (1 - Math.cos(2 * Math.PI * +$("speed").value * held)) / 2;
+      s += fade * ((n.s - s) + depth * (shape[0] + (shape[1] - shape[0]) * swing));
+    }
+    t.semi = s;
+    t.voice.pitch(t.base + s);
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+const ANYA = ["S","R1","R2","R3","G3","M1","M2","P","D1","D2","D3","N3"];
+function draw() {
+  g.clearRect(0, 0, W, H);
+  const rh = H / 3, swaras = rowSwaras();
+  ROWS.forEach((base, i) => {
+    const top = i * rh;
+    g.fillStyle = i === 1 ? "#2a2018" : "#211a13";
+    g.fillRect(0, top + 2, W, rh - 4);
+    for (let s = -1; s <= 13; s++) {   // dotted lines for swaras outside the raga
+      const cls = ((s % 12) + 12) % 12;
+      if (cls in raga().notes) continue;
+      const x = xOf(s);
+      g.save(); g.setLineDash([3, 7]); g.strokeStyle = "rgba(241,230,214,0.4)"; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(x, top + 6); g.lineTo(x, top + rh - 6); g.stroke(); g.restore();
+      g.fillStyle = "rgba(241,230,214,0.45)"; g.textAlign = "center"; g.font = "500 15px system-ui";
+      g.fillText(ANYA[cls], x + 15, top + 26);
+    }
+    for (const n of swaras) {
+      const x = xOf(n.s), main = n.cls === 0 || n.cls === 7;
+      g.fillStyle = main ? "#e8a94a" : "#8d775c";
+      g.fillRect(x - (main ? 2 : 1), top + 2, main ? 4 : 2, rh - 4);
+      g.fillStyle = "#f1e6d6"; g.textAlign = "center"; g.font = "600 22px system-ui";
+      const mark = base + n.s;
+      g.fillText(n.name, x + 18, top + rh - 16);
+      if (mark >= 12) g.fillRect(x + 16, top + rh - 40, 4, 4);   // dot above: upper octave
+      if (mark < 0)   g.fillRect(x + 16, top + rh - 11, 4, 4);   // dot below: lower octave
+    }
+  });
+  const i = alap && alap.line ? Math.floor((ac.currentTime - alap.start) / STEP) : -1;
+  if (i >= 0 && alap.labels) {   // lyrics: syllables of the current section up to the current note
+    let k = 0;
+    while (k + 1 < alap.starts.length && alap.starts[k + 1] <= i * STEP) k++;
+    let a = k; while (a > 0 && alap.labels[a - 1].sec === alap.labels[k].sec) a--;
+    $("phrase").textContent = alap.labels[k].sec + "  " + alap.labels.slice(a, k + 1).map(l => l.syl).join(" ").replace(/\s+/g, " ").slice(-60);
+  }
+  if (i >= 0 && i < alap.line.length) {   // moving marker that follows the alapana
+    const s = alap.line[i], row = s > 13 ? 0 : s < -1.5 ? 2 : 1, x = xOf(s - ROWS[row]);
+    g.fillStyle = "rgba(120,200,190,0.35)"; g.beginPath(); g.arc(x, row * rh + rh / 2, 30, 0, 7); g.fill();
+    g.fillStyle = "#bff0e8"; g.fillRect(x - 1, row * rh + 2, 2, rh - 4);
+  }
+  for (const t of touches.values()) {
+    const x = xOf(t.semi);
+    g.fillStyle = "rgba(232,169,74,0.35)"; g.beginPath(); g.arc(x, t.y, 36, 0, 7); g.fill();
+    g.fillStyle = "#fff2dc"; g.fillRect(x - 1, t.row * rh + 2, 2, rh - 4);
+  }
+}
+
+for (const id of ["newtone","snap","gamaka","drone","tala"]) $(id).addEventListener("click", () => {
+  audio();
+  $(id).setAttribute("aria-pressed", String(!on(id)));
+  if (id === "newtone") { wet.gain.value = on(id) ? 0.3 : 0; stopAlapana(); }
+  if (id === "tala") { talaStep = 0; talaNext = 0; $("beat").textContent = ""; }
+});
+$("bpm").addEventListener("input", () => $("bpmv").textContent = $("bpm").value);
+// ---------- SwaraScript editor ----------
+function compileText() {
+  const res = SwaraScript.compile($("swtext").value, { RAGAS, SRUTIS });
+  const out = [];
+  for (const e of res.errors) out.push(`<span class="e">Line ${e.ln}: ${esc(e.msg)}</span>`);
+  for (const w of res.warnings) out.push(`<span class="w">Line ${w.ln}: ${esc(w.msg)}</span>`);
+  if (!res.errors.length && res.piece) {
+    const p = res.piece;
+    out.unshift(`<span class="ok">OK: ${p.stats.notes} notes, ${p.stats.avartanams} avartanams of ${p.talaName}, about ${p.stats.seconds} s</span>`);
+  }
+  $("swmsgs").innerHTML = out.join("\n");
+  return res;
+}
+const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+function playCompiled() {
+  if (alap) return stopAlapana();
+  const res = compileText();
+  if (res.errors.length) return;
+  const p = res.piece;
+  $("raga").value = p.raga;
+  if (p.srutiIndex !== null) $("sruti").value = p.srutiIndex;
+  audio();
+  PL = Object.assign({}, p.opts);
+  alap = { set: [p.notes], labels: p.labels, clicks: p.clicks, ci: 0 };
+  $("drone").setAttribute("aria-pressed", "true");
+  $("swplay").setAttribute("aria-pressed", "true");
+  $("swplay").textContent = "Stop";
+  playPhrase(0);
+}
+let saveTimer = 0;
+$("swtext").addEventListener("input", () => {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { try { localStorage.setItem("swarascript-text", $("swtext").value); } catch (e) {} }, 400);
+});
+$("swcheck").addEventListener("click", compileText);
+$("swplay").addEventListener("click", playCompiled);
+$("edtoggle").addEventListener("click", () => {
+  const open = !$("editor").classList.contains("open");
+  $("editor").classList.toggle("open", open);
+  $("edtoggle").setAttribute("aria-pressed", String(open));
+});
+async function loadSample(path) {
+  try { $("swtext").value = await (await fetch(path)).text(); $("swmsgs").textContent = ""; compileText(); }
+  catch (e) { $("swmsgs").innerHTML = `<span class="e">Could not load ${esc(path)}</span>`; }
+}
+$("sample").addEventListener("change", () => { if ($("sample").value) loadSample($("sample").value); });
+{
+  let saved = null;
+  try { saved = localStorage.getItem("swarascript-text"); } catch (e) {}
+  if (saved) $("swtext").value = saved; else loadSample("samples/note3.swara");
+}
+
+resize();
+requestAnimationFrame(frame);
+</script>
+<script src="draw.js"></script>
+</body>
+</html>
