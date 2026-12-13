@@ -78,7 +78,7 @@ applyTeams();
 // The one version for the web link and the Android/iOS app (shown in the menu).
 // android/app/build.gradle reads `name` and `build` from this line, so keep its shape.
 // Bump `build` on every publish; bump `name` for each release (1.0.2 -> 1.0.3 for fixes, 1.1.0 for features).
-const APP_VERSION = { name: '1.7.0', build: 23, date: '12 Dec 2026', note: 'Picture J, Q and K; symbols at both ends; hide card points; light look' };
+const APP_VERSION = { name: '1.8.0', build: 25, date: '13 Dec 2026', note: 'Ask and show the thuruppu; your turn glows; cards flash as played; screen stays on' };
 // How long each automatic step waits (ms). The online server has its own matching times (TRICK_MS, SPEED_X).
 // The end of a round has no timer offline: the cards stay until you tap "See result".
 const SPEEDS = {
@@ -127,6 +127,9 @@ function applyLook() {
 }
 applyLook();
 
+// A confirming tap must come this long after the first one, so a double-tap can't make a big call.
+const CONFIRM_GAP = 500;
+
 // UI-only state
 const UI = { overlay: 'intro', sel: null, bidPick: null, shake: null };
 
@@ -168,13 +171,13 @@ function finishDraw() {
 // Seat 0 is played by you; the engine's nextStep() says when a bot moves or a trick is collected,
 // and we wait a little before each so the table is easy to follow.
 Engine.emit = (type, d) => {
-  if (type === 'round') { UI.sel = null; UI.bidPick = null; UI.ntAsk = false; }
-  else if (type === 'flash') { if (d.suit) flash(d.suit); else flashText(fmt(d.label), fmt(d.big)); }
+  if (type === 'round') { UI.sel = null; UI.bidPick = null; UI.ntAsk = false; UI.thaniArm = null; }
+  else if (type === 'flash') { if (!d.suit) flashText(fmt(d.label), fmt(d.big)); }   // the thuruppu has its own big card
   else if (type === 'decided') UI.overlay = 'decided';
   else if (type === 'roundEnd') { addCareer(d); UI.overlay = 'round'; }
 };
 const STEP_DELAY = {
-  bot: () => delay('bot'), botTrump: () => delay('bot') + 300, botCard: () => delay('botCard'),
+  bot: () => delay('bot'), botTrump: () => delay('bot') + 300, botCard: () => delay('botCard'), show: () => delay('bot') + 600,
   trick: () => delay('trick'),
 };
 function schedule() {
@@ -183,7 +186,8 @@ function schedule() {
   const st = G && nextStep();
   if (!st || st.kind === 'decided') return;            // end of round: waits for "See result"
   const R = G.R;
-  timer = setTimeout(() => { if (G.R !== R) return; st.run(); update(); }, STEP_DELAY[st.kind]());
+  const wait = Math.max(STEP_DELAY[st.kind](), FX.showUntil - Date.now());     // not while the thuruppu is on show
+  timer = setTimeout(() => { if (G.R !== R) return; st.run(); update(); }, wait);
 }
 /** After any move: redraw and line up whatever happens next. */
 function update() { render(); schedule(); }
@@ -311,6 +315,8 @@ function shellHTML() {
         <div class="rim"></div><div class="felt"></div>
         <div id="seats" class="seats"></div>
         <div id="flash" class="flash" aria-live="polite"></div>
+        <div id="fly" class="fly" aria-hidden="true"></div>
+        <div id="shown" class="shown" aria-live="assertive"></div>
         <div id="reacts" class="reacts" aria-live="polite"></div>
         <button class="saybtn" id="sayBtn" data-act="say" aria-label="Quick reactions" hidden>💬</button>
       </div>
@@ -333,6 +339,7 @@ function cardHTML(c, cls = '') {
 function render() {
   if (!G) { renderOverlay(); return; }
   renderTop(); renderTable(); renderSheet(); renderHand(); renderOverlay();
+  effects();
   save();
 }
 
@@ -389,6 +396,7 @@ function renderTable() {
     const cls = ['seat', 'p' + p, 'team' + tc(p)];
     const active = ((isBidding(R) || R.phase === 'play') && R.turn === p) || (R.phase === 'trump' && R.bidder === p);
     if (active) cls.push('turn');
+    if (R.phase === 'play' && R.ask != null && R.bidder === p) cls.push('asked');
     let tags = '';
     if (G.dealer === p) tags += '<span class="tag dealer" title="Dealer">D</span>';
     if (R.bidder === p && R.phase !== 'bidding') tags += `<span class="tag bidder" title="Bidder">★${bidLabel(R.high)}</span>`;
@@ -412,7 +420,8 @@ function renderTable() {
   }
   const wi = R.plays.length === trickSize() ? winnerIndex(R.plays) : -1;
   R.plays.forEach((x, i) => {
-    html += `<div class="tslot t${x.p} ${i === wi ? 'win' : ''}" style="z-index:${i + 2}">${cardHTML(x.card, x.trumpPlay ? 'trumped' : '')}</div>`;
+    const coming = FX.flying && FX.flying.p === x.p && Date.now() < FX.flying.until;
+    html += `<div class="tslot t${x.p} ${i === wi ? 'win' : ''} ${coming ? 'incoming' : ''}" style="z-index:${i + 2}">${cardHTML(x.card, x.trumpPlay ? 'trumped' : '')}</div>`;
   });
   // Once the thuruppu is known (revealed, or no trump announced), show it big on the table.
   if ((R.phase === 'play' || R.phase === 'roundEnd' || R.phase === 'bidding2') && (R.thani || (R.trump.suit && R.trump.revealed))) {
@@ -420,6 +429,9 @@ function renderTable() {
     html += `<div class="trump-badge ${!nt && isRed(R.trump.suit) ? 'red' : ''} ${nt ? 'nt' : ''}">
       ${R.thani ? '<span class="tb-label">Thani</span>' : nt ? '' : '<span class="tb-label">Thuruppu</span>'}
       <span class="tb-sym">${nt ? 'No<br>trump' : SUIT_SYM[R.trump.suit]}</span></div>`;
+  }
+  if (R.phase === 'play' && R.ask != null) {
+    html += `<div class="ask-banner"><b>${who(R.ask)} ${vb(R.ask, 'asks', 'ask')} for the thuruppu</b>${R.bidder === 0 ? '' : `<span>${who(R.bidder)} to show it</span>`}</div>`;
   }
   if (isBidding(R) || R.phase === 'trump') {
     html += `<div class="center-bid">${R.high
@@ -435,8 +447,12 @@ function renderSheet() { renderSheetBase(); netSheetExtras(); lastPidiButton(); 
 function lastPidiButton() {
   const R = G.R;
   if (R.phase !== 'play' || R.busy || !R.lastTrick || (NET.on && NET.msg && NET.msg.away)) return;
+  if (R.ask != null && R.bidder === 0) return;           // the Show button needs the room
   const head = $('#sheet').querySelector('.sheet-head');
-  if (head) head.insertAdjacentHTML('beforeend', '<button class="linkbtn lastpidi" data-act="lastPidi">Last pidi</button>');
+  if (!head) return;
+  head.classList.add('has-lastpidi');
+  head.insertAdjacentHTML('beforeend', `<button class="lastpidi" data-act="lastPidi">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="8" height="11" rx="1.5" transform="rotate(-10 5.5 8.5)"/><rect x="6.5" y="2" width="8" height="11" rx="1.5" transform="rotate(10 10.5 7.5)"/></svg>Last pidi</button>`);
 }
 function renderSheetBase() {
   const R = G.R, v = variant();
@@ -465,15 +481,18 @@ function renderSheetBase() {
       ? `All 8 cards dealt. ${highTxt}. Only Thani goes higher: you must win all 8 tricks alone, no thuruppu.`
       : `All 8 cards dealt. ${highTxt}. A raise means you pick the thuruppu. Thani means winning all 8 tricks alone.`;
     const isThani = UI.bidPick === THANI;
+    // Thani and COT are big calls, so each takes a second tap; a quick double-tap doesn't count.
+    if (!isThani || (UI.thaniArm && UI.thaniArm.key !== key)) UI.thaniArm = null;
+    const armed = !!UI.thaniArm;
     const soloNote = v.solo && !r2 ? `<br>You play alone against the other two. ${v.dbl} and up doubles the kitty cards.` : '';
-    el.innerHTML = `<div class="sheet-head"><div class="sheet-title">${r2 ? r2Title : 'Your bid'}</div><div class="sheet-sub">${r2 ? r2Sub : highTxt}${!v.solo && R.bidder >= 0 && team(R.bidder) === 0 && !r2 ? `<br>Your team holds the bid: you can still raise to ${v.r2} or more.` : ''}${soloNote}</div></div>
+    el.innerHTML = `<div class="sheet-head"><div class="sheet-title">${r2 ? r2Title : 'Your bid'}</div><div class="sheet-sub">${armed ? '<b>Thani:</b> win all 8 tricks alone. Tap again.' : r2 ? r2Sub : highTxt}${!v.solo && R.bidder >= 0 && team(R.bidder) === 0 && !r2 ? `<br>Your team holds the bid: you can still raise to ${v.r2} or more.` : ''}${soloNote}</div></div>
       <div class="row">
         <div class="stepper">
           <button class="step" data-step="-1" ${i === 0 ? 'disabled' : ''} aria-label="Lower bid">−</button>
           <output class="bidval ${isThani ? 'thani' : ''}">${bidLabel(UI.bidPick)}</output>
           <button class="step" data-step="1" ${i === opts.length - 1 ? 'disabled' : ''} aria-label="Higher bid">+</button>
         </div>
-        <button class="btn primary" data-act="bid">${isThani ? 'Call Thani' : `Bid ${UI.bidPick}`}</button>
+        <button class="btn ${armed ? 'danger' : 'primary'}" data-act="bid">${armed ? 'Sure?' : isThani ? 'Thani' : `Bid ${UI.bidPick}`}</button>
         ${R.high ? '<button class="btn" data-act="pass">Pass</button>' : ''}
       </div>
       ${jumps.length ? `<div class="jumps">Jump to ${jumps.map(v => `<button class="jump" data-jump="${v}">${bidLabel(v)}</button>`).join('')}</div>` : ''}`;
@@ -506,6 +525,13 @@ function renderSheetBase() {
       el.innerHTML = waitHTML(`${who(w)} ${vb(w, 'takes', 'take')} the trick`, `+${trickPoints(R.plays)} for ${sideName(team(w))}`, true);
       return;
     }
+    if (R.phase === 'play' && R.ask != null) {             // someone is waiting to be shown the thuruppu
+      if (R.bidder !== 0) { el.innerHTML = waitHTML(`Waiting for ${who(R.bidder)}`, 'to show the thuruppu'); return; }
+      el.innerHTML = `<div class="sheet-head"><div class="sheet-title go">Show your thuruppu</div>
+        <div class="sheet-sub">${who(R.ask)} asked for it.</div></div>
+        <div class="row"><button class="btn primary wide" data-act="show">Show thuruppu</button></div>`;
+      return;
+    }
     if (R.phase === 'roundEnd' || R.turn !== 0) {
       const sub = R.phase !== 'roundEnd' && sitsOut(0)
         ? `You sit out this Thani. ${who(R.bidder)} must win all 8 tricks.`
@@ -524,8 +550,9 @@ function renderSheetBase() {
     else if (R.mustPlayTrump) { title = 'Thuruppu revealed'; sub = `Play a ${symHTML(R.trump.suit)} if you have one.`; }
     else if (!led && R.bidder === 0 && !R.trump.revealed && R.trump.suit !== 'NT') { title = 'Your lead'; sub = 'Thuruppu cards stay in hand until it is revealed.'; }
     else if (!led) { title = 'Your lead'; sub = 'Any card. Tap to pick, tap again to play.'; }
-    else if (L.canReveal && !L.cards.length) { title = `No ${symHTML(led)} in hand`; sub = 'Only thuruppu cards left. Reveal the thuruppu to play one.'; }
-    else if (L.canReveal) { title = `No ${symHTML(led)} in hand`; sub = R.bidder === 0 ? 'Discard a non-thuruppu card, or reveal and cut with your face-down card.' : 'Discard a card, or reveal the thuruppu and cut.'; }    else if (L.isVoid) { title = `No ${symHTML(led)} in hand`; sub = 'Play any card.'; }
+    else if (L.canReveal && !L.cards.length) { title = `No ${symHTML(led)} in hand`; sub = R.bidder === 0 ? 'Only thuruppu cards left. Show the thuruppu to play one.' : 'Only thuruppu cards left. Ask for the thuruppu to play one.'; }
+    else if (L.canReveal) { title = `No ${symHTML(led)} in hand`; sub = R.bidder === 0 ? 'Discard a non-thuruppu card, or show it and cut with your face-down card.' : 'Discard a card, or ask for the thuruppu and cut.'; }
+    else if (L.isVoid) { title = `No ${symHTML(led)} in hand`; sub = 'Play any card.'; }
     else { title = `Follow ${symHTML(led)}`; sub = 'Tap to pick, tap again to play.'; }
     const sel = L.cards.find(c => c.id === UI.sel);
     const cotKey = `${G.roundNo}|${R.trickNo}|${R.plays.length}`;
@@ -535,9 +562,9 @@ function renderSheetBase() {
     const cotNote = UI.cotArm ? '<br><b>COT:</b> your team must take every point. Made +2, failed +3 to them.'
       : cotHint(0) ? `<br>Bid made and ${TEAM_NAME[1]} has 0 points: <b>call COT</b> to claim all ${v.total}?` : '';
     el.innerHTML = `<div class="sheet-head"><div class="sheet-title go">${title}</div><div class="sheet-sub">${sub}${cotNote}</div></div>
-      <div class="row">
+      <div class="row ${L.canReveal && cotBtn ? 'tight' : ''}">
         <button class="btn primary" data-act="play" ${sel ? '' : 'disabled'}>${sel ? `Play ${cardHTMLMini(sel)}` : 'Pick a card'}</button>
-        ${L.canReveal ? '<button class="btn danger" data-act="reveal">Reveal thuruppu</button>' : ''}
+        ${L.canReveal ? `<button class="btn danger" data-act="reveal">${R.bidder === 0 ? 'Show thuruppu' : 'Ask for thuruppu'}</button>` : ''}
         ${cotBtn}
       </div>`;
   }
@@ -678,6 +705,7 @@ function introHTML() {
       ${v.solo ? '' : scoringSeg()}
       ${pointsSeg()}
       ${lookSeg()}
+      ${vibeSeg()}
       <button class="btn ghost wide" data-act="rules">How to play</button>
     </div>${versionHTML()}</div>`;
 }
@@ -790,6 +818,16 @@ function lookSeg() {
     <button class="segbtn ${look === 'light' ? 'on' : ''}" data-look="light">Light</button></div>`;
 }
 
+// A short buzz when your turn comes (phones that can; iPhone browsers can't).
+const VIBE_KEY = 'thuruppu56.vibrate';
+let vibration = (() => { try { return localStorage.getItem(VIBE_KEY) !== 'off'; } catch (e) { return true; } })();
+function vibeSeg() {
+  if (typeof navigator === 'undefined' || !navigator.vibrate) return '';
+  return `<div class="seg" role="group" aria-label="Vibration"><span>Vibration</span>
+    <button class="segbtn ${vibration ? 'on' : ''}" data-vibe="on">On</button>
+    <button class="segbtn ${vibration ? '' : 'on'}" data-vibe="off">Off</button></div>`;
+}
+
 function versionHTML() {
   return `<div class="ver"><b>Version ${APP_VERSION.name}</b> (build ${APP_VERSION.build}) · ${APP_VERSION.date}<br>${APP_VERSION.note}</div>`;
 }
@@ -804,6 +842,7 @@ function menuHTML() {
       ${speedSeg(speed, 'data-speed')}
       ${pointsSeg()}
       ${lookSeg()}
+      ${vibeSeg()}
       ${solo() ? '' : scoringSeg()}
       <button class="btn wide" data-act="askNew">New match</button>
       <button class="btn wide" data-act="home">Change game</button>
@@ -940,7 +979,7 @@ function rules56HTML() {
   <p>The winning bidder places one card face-down. Its suit is the secret trump. They may instead choose no trump, which is announced to everyone at once, so nobody can ask for a thuruppu that round. That card stays locked until the trump is revealed, unless it is their last card. Everyone then gets 4 more cards.</p>
   <p>The bidder cannot play a thuruppu card without revealing it: no leading or discarding one while it is hidden. They may still follow suit when someone else leads that suit. If only thuruppu cards are left, playing one reveals it.</p>
   <h3>Play</h3>
-  <p>Eight tricks. Follow the led suit if you can. Tap <b>Last pidi</b> to see the previous trick again. If you can't, discard, or tap <b>Reveal thuruppu</b>: the trump is shown to everyone and you must play a trump if you hold one. If the bidder reveals it, they cut with the face-down card itself. Trumps count only once revealed. The highest trump wins the trick, otherwise the highest card of the led suit.</p>
+  <p>Eight tricks. Follow the led suit if you can. Tap <b>Last pidi</b> to see the previous trick again. If you can't, discard, or tap <b>Ask for thuruppu</b>: the bidder turns the face-down card up for everyone (<b>Show thuruppu</b>), and you must play a trump if you hold one. A bidder who can't follow taps <b>Show thuruppu</b> directly, and cuts with that card itself. Trumps count only once revealed. The highest trump wins the trick, otherwise the highest card of the led suit.</p>
   <p>At the end of a round the last trick stays on screen until you tap <b>See result</b> (online, for a few seconds). Once the result is certain, the round ends early and everyone's remaining cards are shown: when the bidding team can no longer reach its bid, or when it has made the bid and a COT is no longer possible.</p>
   <h3>Scoring</h3>
   <p>If the bidding team takes at least its bid it scores 1 (28–39), 2 (40–47), 3 (48–55) or 4 (56). If it falls short, the other team scores 2 (28–39), 3 (40–47), 4 (48–55) or 5 (56). Thani scores the same as 56. A COT scores 2 if made and 3 to the other team if not.</p>
@@ -959,19 +998,16 @@ function friendsRulesHTML() {
   <p><b>2. Invite.</b> Tap <b>Share…</b> to send the invite on WhatsApp or any other app. It contains a link and the code. Or tap <b>Copy code</b> and tell people the code.</p>
   <p><b>3. Join.</b> Friends tap the link to play in their browser (iPhone too), or open the app, tap <b>Play with friends</b>, type their name and the code, and tap <b>Join</b>. Everyone who joins appears in a seat. Seats left empty are bots.</p>
   <p><b>4. Start.</b> Only the host chooses the <b>scoring</b>, the <b>teams</b> (drawn with Aces, or as seated: every other seat is one team; tap an empty seat to move) and the <b>bot speed</b> (Thani Pidi has no teams and always uses kitty cards), then taps <b>Start</b>. The host can change the bot speed during the game from the menu. Others can still join a game in progress by taking a bot's seat.</p>
-  <p><b>Your turn.</b> You have <b>45 seconds</b> for each turn; after that a bot plays that one turn for you. Miss two turns in a row and a bot takes over your seat until you tap <b>I'm back</b>. After each round, the next one starts when everyone taps <b>Next round</b>, or after 25 seconds.</p>
+  <p><b>Your turn.</b> You have <b>45 seconds</b> for each turn; after that a bot plays that one turn for you. Miss two turns in a row and a bot takes over your seat until you tap <b>I'm back</b>. When someone asks for the thuruppu, a bidder who doesn't tap <b>Show thuruppu</b> within 10 seconds has it shown for them. After each round, the next one starts when everyone taps <b>Next round</b>, or after 25 seconds.</p>
   <p><b>If you drop out.</b> If your phone loses signal or you close the app, the game carries on: your turns wait only 12 seconds, then a bot plays them. Open the game again and tap <b>Play with friends → Rejoin table</b> (or open the link again) to take your seat back with your own cards. If everyone leaves, the table pauses after 45 seconds and carries on when someone returns.</p>
   <p><b>Leaving.</b> Use <b>Leave table</b> in the menu. If the host leaves, another player becomes host. A table closes by itself after a day without play.</p>`;
 }
 
 let flashTimer = null;
-function flash(suit) {
-  flashText('Thuruppu', suit === 'NT' ? 'No trump' : SUIT_SYM[suit], isRed(suit));
-}
-function flashText(label, big, red) {
+function flashText(label, big) {
   const f = $('#flash');
   if (!f) return;
-  f.innerHTML = `<div class="fl-label">${label}</div><div class="fl-big ${red ? 'red' : ''}">${big}</div>`;
+  f.innerHTML = `<div class="fl-label">${label}</div><div class="fl-big">${big}</div>`;
   f.classList.add('show');
   clearTimeout(flashTimer);
   flashTimer = setTimeout(() => f.classList.remove('show'), 1700);
@@ -1063,7 +1099,13 @@ function onAction(act) {
   }
   if (!R) return;
   switch (act) {
-    case 'bid': move('bid', UI.bidPick); return;
+    case 'bid':
+      if (UI.bidPick === THANI) {
+        if (!UI.thaniArm) { UI.thaniArm = { key: UI.bidKey, at: Date.now() }; renderSheet(); return; }
+        if (Date.now() - UI.thaniArm.at < CONFIRM_GAP) return;
+        UI.thaniArm = null;
+      }
+      move('bid', UI.bidPick); return;
     case 'pass': move('bid', null); return;
     case 'nt': UI.ntAsk = true; UI.sel = null; renderSheet(); renderHand(); return;
     case 'ntno': UI.ntAsk = false; renderSheet(); return;
@@ -1071,10 +1113,11 @@ function onAction(act) {
     case 'settrump': if (UI.sel != null) move('trump', UI.sel); return;
     case 'play': if (UI.sel != null) move('play', UI.sel); return;
     case 'reveal': UI.sel = null; move('reveal'); return;
+    case 'show': move('show'); return;
     case 'cot': {
       const key = `${G.roundNo}|${R.trickNo}|${R.plays.length}`;
-      if (UI.cotArm === key) { UI.cotArm = null; move('cot'); }
-      else { UI.cotArm = key; renderSheet(); }
+      if (UI.cotArm !== key) { UI.cotArm = key; UI.cotAt = Date.now(); renderSheet(); }
+      else if (Date.now() - UI.cotAt >= CONFIRM_GAP) { UI.cotArm = null; move('cot'); }
       return;
     }
   }
@@ -1120,6 +1163,12 @@ document.addEventListener('click', e => {
     applyLook(); renderOverlay();
     return;
   }
+  if (t.dataset.vibe) {
+    vibration = t.dataset.vibe === 'on';
+    try { localStorage.setItem(VIBE_KEY, t.dataset.vibe); } catch (err) { /* ignore */ }
+    renderOverlay();
+    return;
+  }
   if (t.dataset.points) {
     showPoints = t.dataset.points === 'on';
     try { localStorage.setItem(POINTS_KEY, t.dataset.points); } catch (err) { /* ignore */ }
@@ -1162,6 +1211,117 @@ document.addEventListener('keydown', e => {
 });
 
 // =========================================================================
+//  Moments worth noticing: a card being played, the thuruppu being shown, and your turn.
+//  Worked out from what has changed since the last redraw, so it is the same offline and online.
+// =========================================================================
+const SHOWN_MS = 2600, FLY_MS = 420, NUDGE_MS = 10000;
+const FX = { play: null, hidden: null, turn: null, showUntil: 0, flying: null, shownTimer: null, nudge: null };
+const calm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+function effects() {
+  const R = G.R;
+  const playKey = `${G.roundNo}|${R.trickNo}|${R.plays.length}`;
+  if (FX.play !== null && FX.play !== playKey && R.plays.length) flyCard(R.plays[R.plays.length - 1]);
+  FX.play = playKey;
+
+  if (!R.trump.revealed) FX.hidden = G.roundNo;
+  else if (FX.hidden === G.roundNo) {
+    FX.hidden = null;
+    if (R.phase === 'play' && !R.thani && R.trump.suit !== 'NT' && R.trump.indicator != null) showThuruppu();
+  }
+  turnSignal();
+}
+/** The card just played appears large in the middle for a wink, then drops into its place. */
+function flyCard(x) {
+  const slot = $(`#seats .tslot.t${x.p}`), layer = $('#fly');
+  if (!slot || !layer || !slot.animate || calm()) return;
+  const card = slot.firstElementChild;
+  const t = $('#table').getBoundingClientRect(), r = card.getBoundingClientRect();
+  layer.innerHTML = card.outerHTML;
+  const c = layer.firstElementChild;
+  c.style.setProperty('--cw', `${r.width}px`);
+  Object.assign(c.style, { position: 'absolute', left: `${r.left - t.left}px`, top: `${r.top - t.top}px`, margin: '0' });
+  const mid = `translate(${t.width / 2 - (r.left - t.left) - r.width / 2}px, ${t.height / 2 - (r.top - t.top) - r.height / 2}px)`;
+  FX.flying = { p: x.p, until: Date.now() + FLY_MS };
+  slot.classList.add('incoming');
+  c.animate([{ transform: `${mid} scale(1.3)`, opacity: .3 }, { transform: `${mid} scale(1.9)`, opacity: 1, offset: .3 },
+    { transform: `${mid} scale(1.9)`, offset: .65 }, { transform: 'none' }], { duration: FLY_MS, easing: 'ease-in-out' });
+  setTimeout(() => {
+    if (layer.firstElementChild === c) layer.innerHTML = '';
+    const now = $(`#seats .tslot.t${x.p}`);
+    if (now) now.classList.remove('incoming');
+  }, FLY_MS);
+}
+/** The bidder's face-down card turns up, large, for the whole table. */
+function showThuruppu() {
+  const R = G.R, el = $('#shown');
+  if (!el) return;
+  el.innerHTML = `${cardHTML(CARDS[R.trump.indicator], '')}<div class="sh-cap"><b>Thuruppu is ${suitHTML(R.trump.suit)}</b><span>${who(R.bidder)} ${vb(R.bidder, 'shows', 'show')} it</span></div>`;
+  el.classList.add('show');
+  FX.showUntil = Date.now() + SHOWN_MS;
+  clearTimeout(FX.shownTimer);
+  FX.shownTimer = setTimeout(() => el.classList.remove('show'), SHOWN_MS);
+}
+/** Is the table waiting for me? */
+function myMove() {
+  const R = G.R;
+  if (NET.on && NET.msg && NET.msg.away) return false;
+  if (['home', 'intro', 'draw', 'friends', 'lobby'].includes(UI.overlay)) return false;
+  if (isBidding(R)) return R.turn === 0;
+  if (R.phase === 'trump') return R.bidder === 0;
+  if (R.phase !== 'play' || R.busy) return false;
+  return R.ask != null ? R.bidder === 0 : R.turn === 0;
+}
+/** Only for the player whose move it is: the panel glows, pulses three times and the phone buzzes once. */
+function turnSignal() {
+  const R = G.R, mine = myMove(), sheet = $('#sheet');
+  sheet.classList.toggle('mine', mine);
+  const you = $('#seats .seat.p0');
+  if (you) you.classList.toggle('mine', mine);
+  const key = mine ? `${G.roundNo}|${R.phase}|${R.high}|${R.trickNo}|${R.plays.length}|${R.ask}` : null;
+  if (key === FX.turn) return;
+  FX.turn = key;
+  clearTimeout(FX.nudge);
+  sheet.classList.remove('pulse');
+  if (!key) return;
+  pulse(sheet);
+  if (vibration) { try { if (navigator.vibrate) navigator.vibrate(70); } catch (e) { /* not allowed */ } }
+  FX.nudge = setTimeout(() => { if (FX.turn === key) pulse(sheet); }, NUDGE_MS);   // still waiting: once more
+}
+function pulse(el) { el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); }
+
+// ---------- Keep the screen on during a game ----------
+// Phones dim and lock while you wait for the others. So the screen stays on at a table, and is let go after
+// five minutes without a touch, so a phone left lying doesn't drain.
+const AWAKE_MS = 5 * 60 * 1000;
+const AWAKE = { touched: Date.now(), sent: null, lock: null, asking: false };
+const atTable = () => NET.on || (!!(G && G.R) && !['home', 'intro', 'friends'].includes(UI.overlay));
+function keepAwake() {
+  const want = atTable() && Date.now() - AWAKE.touched < AWAKE_MS && document.visibilityState === 'visible';
+  const cap = window.Capacitor;
+  if (cap && cap.isNativePlatform && cap.isNativePlatform()) {            // the Android app sets its window flag
+    if (want === AWAKE.sent) return;
+    AWAKE.sent = want;
+    try { ((cap.Plugins && cap.Plugins.ScreenOn) || cap.registerPlugin('ScreenOn')).set({ on: want }).catch(() => {}); } catch (e) { /* iOS */ }
+    return;
+  }
+  if (!navigator.wakeLock) return;                                       // browsers: the Screen Wake Lock
+  if (want && !AWAKE.lock && !AWAKE.asking) {
+    AWAKE.asking = true;
+    navigator.wakeLock.request('screen').then(lock => {
+      AWAKE.lock = lock; AWAKE.asking = false;
+      lock.addEventListener('release', () => { if (AWAKE.lock === lock) AWAKE.lock = null; });
+    }, () => { AWAKE.asking = false; });                                  // e.g. battery saver says no
+  } else if (!want && AWAKE.lock) {
+    AWAKE.lock.release().catch(() => {});
+    AWAKE.lock = null;
+  }
+}
+document.addEventListener('pointerdown', () => { AWAKE.touched = Date.now(); keepAwake(); }, true);
+document.addEventListener('visibilitychange', keepAwake);
+setInterval(keepAwake, 5000);
+
+// =========================================================================
 //  Online play: friends at one table through the game server (server/src/index.js)
 //  The server sends each player their own view, turned so they sit at seat 0, so the
 //  table above draws it unchanged; our moves go to the server instead of the engine.
@@ -1199,6 +1359,7 @@ function move(a, v) {
   else if (a === 'trump') setTrump(0, v);
   else if (a === 'play') { playCard(0, v); UI.sel = null; }
   else if (a === 'reveal') reveal(0);
+  else if (a === 'show') showTrump(0);
   else if (a === 'cot') callCot(0);
   update();
 }
@@ -1290,7 +1451,7 @@ function restoreLocal() {
 function onNetMessage(m) {
   if (m.t === 'pong') return;
   if (m.t === 'say') { showReaction(m.seat, m.id); return; }
-  if (m.t === 'flash') { if (m.suit) flash(m.suit); else flashText(fmt(m.label || ''), fmt(m.big || '')); return; }
+  if (m.t === 'flash') { if (!m.suit) flashText(fmt(m.label || ''), fmt(m.big || '')); return; }
   if (m.t === 'error') {
     if (['noroom', 'full', 'replaced', 'badhello'].includes(m.code)) {
       leaveTable(false);
@@ -1408,8 +1569,9 @@ function tickTimer() {
   const t = document.getElementById('tmr');
   if (t && NET.deadline) {
     const s = Math.max(0, Math.ceil((NET.deadline - Date.now()) / 1000));
-    const mine = G && G.R && ((G.R.phase === 'trump' && G.R.bidder === 0) || (G.R.turn === 0 && G.R.phase !== 'trump'));
-    t.textContent = mine ? `${s}s left, then a bot plays this turn for you` : `${s}s`;
+    const asked = G && G.R && G.R.ask != null;
+    const mine = G && G.R && ((G.R.phase === 'trump' || asked) ? G.R.bidder === 0 : G.R.turn === 0);
+    t.textContent = !mine ? `${s}s` : asked ? `It shows by itself in ${s}s` : `${s}s left, then a bot plays this turn for you`;
     t.classList.toggle('low', s <= 10);
   }
   const n = document.getElementById('nextIn');
@@ -1458,6 +1620,7 @@ function onlineMenuHTML() {
       ${NET.msg && !NET.msg.isHost ? '<p class="muted small center">Only the host can change the bot speed.</p>' : ''}
       ${pointsSeg()}
       ${lookSeg()}
+      ${vibeSeg()}
       <button class="btn primary wide" data-act="back">Back to table</button>
     </div>${versionHTML()}</div>`;
 }

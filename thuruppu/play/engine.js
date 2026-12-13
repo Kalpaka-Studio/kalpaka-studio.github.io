@@ -167,6 +167,7 @@ function startRound() {
     lastBid: Array(n).fill(null),
     turn: nextSeat(G.dealer),
     trump: { suit: null, revealed: false, indicator: null, revealedBy: -1 },
+    ask: null,                       // the seat that has asked for the thuruppu and is waiting to be shown it
     plays: [], leader: nextSeat(G.dealer), trickNo: 0,
     captured: [0, 0], tricksWon: Array(n).fill(0),
     mustPlayTrump: false, played: new Set(), busy: false, result: null, lastTrick: null,
@@ -357,6 +358,7 @@ function isLocked(p, c) {
 function legal(p) {
   const R = G.R;
   const hand = R.hands[p];
+  if (R.ask != null) return { cards: [], canReveal: false, isVoid: true };     // waiting for the thuruppu to be shown
   const eff = hand.filter(c => !isLocked(p, c));
   const ts = R.trump.suit;
   const hiddenBidder = !R.trump.revealed && p === R.bidder && ts && ts !== 'NT';
@@ -389,15 +391,32 @@ function legal(p) {
   return { cards, canReveal: true, isVoid: true };
 }
 
+// As at a real table it takes two steps: a player who can't follow asks (reveal), then the bidder shows the
+// face-down card (showTrump). A bidder asking for their own does both at once.
 function reveal(p) {
   const R = G.R;
   if (R.phase !== 'play' || R.turn !== p || R.busy) return false;
   if (!legal(p).canReveal) return false;
-  R.trump.revealed = true; R.trump.revealedBy = p;
-  R.mustPlayTrump = R.trump.suit !== 'NT';
-  log(`${pn(p)} ${pv(p, 'calls', 'call')} for thuruppu: ${suitHTML(R.trump.suit)}!`);
-  emit('flash', { suit: R.trump.suit });
+  if (p === R.bidder) { turnUp(p); return true; }
+  R.ask = p;
+  log(`${pn(p)} ${pv(p, 'asks', 'ask')} for the thuruppu.`);
   return true;
+}
+function showTrump(p) {
+  const R = G.R;
+  if (R.phase !== 'play' || R.ask == null || p !== R.bidder) return false;
+  const asker = R.ask;
+  R.ask = null;
+  turnUp(asker);
+  return true;
+}
+/** The thuruppu is turned face-up; `asker` now has to cut if they can. */
+function turnUp(asker) {
+  const R = G.R;
+  R.trump.revealed = true; R.trump.revealedBy = asker;
+  R.mustPlayTrump = R.trump.suit !== 'NT';
+  log(`${pn(R.bidder)} ${pv(R.bidder, 'shows', 'show')} the thuruppu: ${suitHTML(R.trump.suit)}!`);
+  emit('flash', { suit: R.trump.suit });
 }
 
 function beats(a, b) {
@@ -456,7 +475,7 @@ function playCard(p, id) {
 // Not in Thani Pidi.
 function canCallCot(p) {
   const R = G.R;
-  return V.cot && R.phase === 'play' && !R.busy && R.turn === p && !R.cot && !R.thani && R.high < V.r2
+  return V.cot && R.phase === 'play' && !R.busy && R.ask == null && R.turn === p && !R.cot && !R.thani && R.high < V.r2
     && team(p) === team(R.bidder) && R.trickNo < 6 && R.captured[1 - team(R.bidder)] === 0;
 }
 /** p's team has made its bid, the other side is on 0 and COT can still be called: worth a nudge. */
@@ -843,7 +862,7 @@ function partnerRescue(p, best) {
 
 function botPlay(p) {
   const R = G.R;
-  if (R.phase !== 'play' || R.turn !== p || R.busy) return;
+  if (R.phase !== 'play' || R.turn !== p || R.busy || R.ask != null) return;
   if (canCallCot(p) && aiWantsCot(p)) callCot(p);
   const L = legal(p);
   if (L.canReveal && (L.cards.length === 0 || aiWantsReveal(p))) {
@@ -866,6 +885,10 @@ function nextStep() {
   if (R.busy && R.decided && R.phase === 'play')
     return { kind: 'decided', run: () => { if (G.R === R && R.busy) { R.busy = false; endRound(); } } };
   if (R.busy) return { kind: 'trick', run: () => finishTrick(R) };
+  if (R.phase === 'play' && R.ask != null) {           // nobody plays until the bidder has shown it
+    const p = R.bidder;
+    return isBot(p) ? { kind: 'show', run: () => { if (G.R === R) showTrump(p); } } : null;
+  }
   if (R.phase === 'play' && R.botReveal != null && R.botReveal === R.turn) {
     const p = R.turn;
     return { kind: 'botCard', run: () => { if (G.R !== R || R.turn !== p) return; R.botReveal = null; playCard(p, aiPickCard(p, legal(p).cards).id); } };
@@ -1095,7 +1118,7 @@ function viewFor(me) {
         indicator: me === R.bidder || R.trump.revealed ? R.trump.indicator : null, revealedBy: rs(R.trump.revealedBy),
       },
       plays: plays(R.plays), captured: teamArr(R.captured), tricksWon: seatArr(R.tricksWon),
-      mustPlayTrump: R.mustPlayTrump, voids: seatArr(R.voids), notTrump: R.notTrump,
+      ask: rs(R.ask), mustPlayTrump: R.mustPlayTrump, voids: seatArr(R.voids), notTrump: R.notTrump,
       lastTrick: R.lastTrick && { plays: plays(R.lastTrick.plays), winner: rs(R.lastTrick.winner), pts: R.lastTrick.pts },
       thani: R.thani, cot: R.cot && { by: rs(R.cot.by), trick: R.cot.trick }, decided: R.decided,
       round2Done: R.round2Done, raised2: R.raised2, shuffle: R.shuffle, botReveal: rs(R.botReveal), played: new Set(),
@@ -1121,7 +1144,7 @@ function deserialize(s) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     Engine, useGame, game: () => G, newMatch, nextRound, nextStep, makeDraw, isBot,
-    doBid, setTrump, reveal, playCard, callCot, legal, legalBids, canCallCot, cotHint,
+    doBid, setTrump, reveal, showTrump, playCard, callCot, legal, legalBids, canCallCot, cotHint,
     matchOver, isKitty, serialize, deserialize, team, cards: () => CARDS, THANI, TARGET, VARIANTS, setVariant, variant: () => V, REACTIONS, NAME_POOL, pickNames,
     viewFor, rotTokens, rotSeat, rotTeam, aiBid, aiTrump, aiPickCard, isBidding,
   };
