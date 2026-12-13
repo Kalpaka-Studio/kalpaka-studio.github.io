@@ -1,0 +1,93 @@
+# Todi alapana, newly composed, using gamaka shapes and pacing measured from a violin performance.
+# Curves are (time 0..1, semitones from the swara). '-' is a breath. One unit is a fifth of a second.
+title:  Todi alapana
+raga:   Todi
+sruti:  C#
+tala:   none
+nadai:  4
+tempo:  75
+
+gamaka ga1:
+  curve: (0,-1) (0.5,2) (1,0)
+  stretch: fit
+
+gamaka ga2:
+  curve: (0,-1) (0.25,2) (0.5,-1) (0.75,2) (1,0)
+  stretch: fit
+
+gamaka ga3:
+  curve: (0,-1) (0.167,2) (0.333,-1) (0.5,2) (0.667,-1) (0.833,2) (1,0)
+  stretch: fit
+
+gamaka ga-long:
+  curve: (0,-1) (0.18,0) (0.36,0) (0.52,2) (0.68,-1) (0.84,2) (1,0)
+  stretch: fit
+
+gamaka da-from-pa:
+  curve: (0,-0.9) (0.5,0) (1,0)
+  stretch: fit
+
+gamaka da-to-ni:
+  curve: (0,-0.4) (0.55,1.75) (1,0)
+  stretch: fit
+
+gamaka da2:
+  curve: (0,-0.4) (0.25,1.7) (0.5,-0.4) (0.75,1.7) (1,0)
+  stretch: fit
+
+gamaka da-long:
+  curve: (0,-1) (0.25,0) (0.5,0) (0.72,1.75) (1,0)
+  stretch: fit
+
+gamaka ni2:
+  curve: (0,-0.2) (0.25,1.6) (0.5,-0.2) (0.75,1.6) (1,0)
+  stretch: fit
+
+gamaka ri-from-sa:
+  curve: (0,-1) (0.45,0) (1,0)
+  stretch: fit
+
+gamaka ri-shake:
+  curve: (0,0) (0.25,2) (0.5,0) (0.75,2) (1,0)
+  stretch: fit
+
+gamaka sa-to-ri:
+  curve: (0,0) (0.45,1) (1,0)
+  stretch: fit
+
+gamaka-rules:
+  glide: 0.14s
+
+[1 Sa]
+s: S , , , , , , , , , , , , , , , , , , , - , , , 'N , S , , R{ri-from-sa} , , S , , , , , , , , , - , , ,
+s: 'D , , , 'N/S , , , , , , , R{ri-from-sa} , , G{ga2} , , , R{ri-from-sa} , , S , , , , , , , , , , , , , - , , ,
+
+[2 Lower octave]
+s: S , , 'N , 'N{ni2} , , , 'D , , , , , , , - , , , 'P , , , , , , , , , , , 'D , , 'N , S , , , , , , , - , , ,
+s: 'N , 'D , 'P , , , , , 'D , 'N , S , R{ri-from-sa} , , S , , 'N , R{ri-from-sa} , , S , , , , , , , , , , , - , , ,
+
+[3 Ri and Ga]
+s: S , , R{ri-from-sa} , , G{ga2} , , , R , , S , , , , , - , , , 'N , S , R , G{ga-long} , , , , , , , , , R , , , S , , , , - , , ,
+s: R , G{ga1} , M , , G{ga2} , , , R , , G{ga1} , R , S , , , 'N , S , R , G{ga3} , , , , M , , , G{ga2} , , , R{ri-shake} , , , S , , , , , , , , , - , , ,
+
+[4 Ma, Pa, Da]
+s: G , M , , P , , , , , , , , , , , - , , , M , G{ga1} , M , P , , D{da-from-pa} , , P , , , , , , , - , , ,
+s: G{ga2} , , , M , D , , D{da-to-ni} , , , , P , , , , , M , G{ga2} , , , R{ri-shake} , , , S , , , , - , , ,
+s: M , P , D{da-long} , , , , , , , , , N , , D , P , , , , , , , , , - , , , G{ga1} , M , D{da-to-ni} , , , , N{ni2} , , , D , , , P , , , , M , G{ga3} , , , , R , , S , , , , , , , - , , ,
+
+[5 Up to the upper Sa]
+s: P , , D{da2} , , , N{ni2} , , , S' , , , , , , , , , , , , , - , , , N , S' , , R'{ri-from-sa} , , S' , , , , , , , - , , ,
+s: M , D , N , , N{ni2} , , , D , , N/S' , , , , , , , , , , , , , , , - , , , D{da2} , , , N , S'{sa-to-ri} , , N , , D{da-to-ni} , , , , P , , , , , - , , ,
+
+[6 Upper register]
+s: S' , , R'{ri-from-sa} , , G'{ga2} , , , R'{ri-from-sa} , , S' , , , , , , , - , , , N , S' , R' , G'{ga-long} , , , , , , , , , M' , , , , G'{ga2} , , , R' , , , S' , , , , , , , , , - , , ,
+s: R' , G' , M' , , , , , , , G'{ga2} , , , R' , S' , , R'{ri-from-sa} , , S' , N , D{da2} , , , N , , S' , , , , , , , , , , , - , , ,
+
+[7 Running down]
+s: S' N D N S' R' S' N D P D N D P M G M P , , , , , - , , ,
+s: D N S' N D P M G M P D P M G R S R G{ga2} , , , R , S , , , , , - , , ,
+s: R G M P D N S' R' G'{ga2} , , , R' S' N D P M G{ga2} , , , R , S , , , , , , , - , , ,
+
+[8 Coming to rest]
+s: G{ga-long} , , , , , , , , , R , , , S , , , , , 'N , 'N{ni2} , , , 'D , , , , 'P , , , , , , , - , , ,
+s: 'D , , 'N , S , , R{ri-from-sa} , , G{ga3} , , , , R{ri-shake} , , , S , , , 'N , , S , , , , , , , , , , , , , , , , , , , , , , , , , , ,

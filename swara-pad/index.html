@@ -10,7 +10,25 @@
   html, body { margin:0; height:100%; background:#17120e; color:#f1e6d6; font-family:system-ui,sans-serif;
     overflow:hidden; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   body { display:flex; flex-direction:column; height:100dvh; }
-  header { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; padding:8px 12px; font-size:14px; }
+  header, #more { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; padding:8px 12px; font-size:14px; }
+  #credit { color:#b79f82; font-size:12px; }
+  #more { padding-top:0; border-bottom:1px solid #4a3a2b; }
+  #more[hidden] { display:none; }
+  #listen, #msgbox { flex-wrap:wrap; gap:6px 14px; align-items:center; }
+  #listen { display:flex; border:1px solid #4a3a2b; border-radius:10px; padding:4px 8px; }
+  .set { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  #msgtrack { max-width:13em; }
+  @media (max-width:480px) {
+    header, #more { gap:5px 6px; padding:6px 8px; font-size:13px; }
+    select, header button, #more button { padding:4px 6px; }
+    label { gap:4px; }
+    #raga { max-width:7.5em; }
+    #msgtrack { max-width:8em; }
+    #piece { max-width:14em; }
+    #listen { gap:5px 6px; padding:4px 6px; order:1; width:100%; }
+    #phrase { order:2; }
+    #listen .word { display:none; }
+  }
   select, button { font:inherit; background:#2b221a; color:inherit; border:1px solid #6b5743; border-radius:8px; padding:6px 10px; }
   button[aria-pressed="true"] { background:#c8862d; color:#17120e; border-color:#c8862d; }
   label { display:flex; gap:6px; align-items:center; }
@@ -37,32 +55,67 @@
 <header>
   <label>Raga <select id="raga"></select></label>
   <label>Sruti <select id="sruti"></select></label>
-  <label>Sound <select id="voice"><option value="veena">Plucked (veena-like)</option><option value="bow">Sustained (violin-like)</option><option value="flute">Flute-like</option></select></label>
+  <label>Sound <select id="voice"><option value="veena">Veena</option><option value="bow">Violin</option><option value="male">Male voice</option><option value="female">Female voice</option><option value="flute">Flute</option></select></label>
+  <button id="drone" aria-pressed="false">Tambura</button>
+  <button id="tala" aria-pressed="false">Adi tala</button>
+  <span id="beat"></span>
+  <div id="listen" role="group" aria-label="Listen">
+    <span class="set">
+      <select id="piece" aria-label="Piece">
+        <option value="alap">Alapana of this raga</option>
+        <option value="todi">Todi alapana (3 min)</option>
+        <option value="kriti">Vatapi</option>
+        <option value="note3">Note 3 (Thisra eka)</option>
+      </select>
+      <button id="pieceplay" aria-pressed="false" aria-label="Play piece">▶</button>
+    </span>
+    <span id="msgbox" style="display:none">
+      <span class="set">
+        <label><span class="word">Recording</span> <select id="msgtrack" aria-label="Recording"></select></label>
+        <label><span class="word">from</span> <select id="msgfrom" aria-label="Start time"></select></label>
+        <button id="msg" aria-pressed="false">▶ Replay</button>
+      </span>
+      <span class="set">
+        <button id="msgnew" aria-pressed="false">New from these movements</button>
+        <label>take <select id="msgtake"></select></label>
+      </span>
+    </span>
+    <span hidden>
+      <button id="alap" aria-pressed="false">Play alapana</button>
+      <button id="todi" aria-pressed="false">Todi alapana (3 min)</button>
+      <button id="kriti" aria-pressed="false">Play Vatapi</button>
+      <button id="note3" aria-pressed="false">Play Note 3 (Thisra eka)</button>
+    </span>
+  </div>
+  <button id="edtoggle" aria-pressed="false">Editor</button>
+  <button id="morebtn" aria-expanded="false" aria-controls="more">⚙ More</button>
+  <span id="phrase"></span>
+</header>
+<div id="more" hidden>
   <button id="newtone" aria-pressed="true">New tone</button>
   <button id="snap" aria-pressed="true">Snap to swara</button>
   <button id="gamaka" aria-pressed="false">Gamaka assist</button>
   <label>Depth <input id="depth" type="range" min="0" max="1.5" step="0.05" value="1"></label>
   <label>Speed <input id="speed" type="range" min="2" max="8" step="0.1" value="4.5"></label>
-  <button id="drone" aria-pressed="false">Tambura</button>
-  <button id="tala" aria-pressed="false">Adi tala</button>
   <label>BPM <input id="bpm" type="range" min="40" max="160" step="1" value="70"><span id="bpmv">70</span></label>
-  <span id="beat"></span>
-  <button id="alap" aria-pressed="false">Play alapana</button>
-  <button id="kriti" aria-pressed="false">Play Vatapi</button>
-  <button id="note3" aria-pressed="false">Play Note 3 (Thisra eka)</button>
-  <button id="edtoggle" aria-pressed="false">Editor</button>
   <button id="drawbtn">Draw gamaka</button>
-  <span id="phrase"></span>
-</header>
+  <button id="tidy" aria-pressed="true">Correct pitch in recordings</button>
+  <a id="credit" href="voices/male/CREDITS.txt" target="_blank">Male singer: VocalSet, CC BY 4.0</a>
+</div>
 <section id="editor">
   <div class="ed-bar">
     <select id="sample"><option value="">Load an example…</option>
       <option value="samples/note3.swara">Note 3 (Thisra eka, Shankarabharanam)</option>
       <option value="samples/vatapi.swara">Vatapi Ganapatim (Hamsadhwani)</option>
       <option value="samples/gamaka-demo.swara">Gamaka demo (all the marks)</option>
-      <option value="samples/atana.swara">Atana alapana (first version)</option></select>
+      <option value="samples/atana.swara">Atana alapana (first version)</option>
+      <option value="samples/todi-measured.swara">Todi, measured gamakas</option>
+      <option value="samples/todi-alapana.swara">Todi alapana (3 min)</option></select>
     <button id="swplay" aria-pressed="false">Play</button>
     <button id="swcheck">Check</button>
+    <button id="phrasehear" hidden>▶ Hear this phrase</button>
+    <select id="phrasespeed" aria-label="Phrase speed" hidden><option value="1">Normal speed</option><option value="0.75">Slower</option><option value="0.5">Half speed</option></select>
+    <button id="phraseplay" hidden>▶ Typed notation (rough)</button>
     <span id="swstatus"></span>
   </div>
   <textarea id="swtext" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
@@ -87,8 +140,10 @@
   </div>
   <div id="dmsg"></div>
 </section>
-<script src="swarascript.js?v=14"></script>
-<script src="tone.js?v=14"></script>
+<script src="swarascript.js?v=19"></script>
+<script src="tone.js?v=20"></script>
+<script src="sung.js?v=3"></script>
+<script src="swaram.js?v=2"></script>
 <script>
 "use strict";
 // Semitones above Sa. "osc" lists swaras that gamaka assist oscillates: [from, to] relative to the swara.
@@ -99,6 +154,8 @@ const RAGAS = {
   "Mayamalavagowla":    { notes:{0:"S",1:"R",4:"G",5:"M",7:"P",8:"D",11:"N"},    osc:{4:[0,1],11:[0,1]} },
   "Hamsadhwani":        { notes:{0:"S",2:"R",4:"G",7:"P",11:"N"},                osc:{4:[-1,0.3],11:[-0.8,0.3]} },
   "Shankarabharanam":   { notes:{0:"S",2:"R",4:"G",5:"M",7:"P",9:"D",11:"N"},    osc:{4:[0,0.9,1.6],9:[0,1.3,1.6],11:[0,0.9,1.6]} },
+  // Plain G is G2 and plain N is N2; G3, D1 and N3 are written with their number.
+  "Ananda Bhairavi":    { notes:{0:"S",2:"R",3:"G",5:"M",7:"P",9:"D",10:"N"},    osc:{3:[0,2,1.6],10:[0,2,1.6]}, anya:{4:"G3",8:"D1",11:"N3"} },
   // A first version, to be corrected by ear. Its alapana is notation, so it can be edited.
   "Atana":              { notes:{0:"S",2:"R",4:"G",5:"M",7:"P",9:"D",11:"N"},    osc:{4:[0,1,1.6],9:[0,1,1.6],11:[0,0.9,1.6]},
                           anya:{3:"G2",10:"N2"}, alapana:"samples/atana.swara" },
@@ -107,7 +164,10 @@ const SRUTIS = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 const $ = id => document.getElementById(id);
 for (const n in RAGAS) $("raga").add(new Option(n, n));
 SRUTIS.forEach((n,i) => $("sruti").add(new Option(n, i)));
-$("sruti").value = 1;
+// The B just below C is the lowest sruti, a bass male pitch: list it first.
+$("sruti").options[11].text = "B (low)";
+$("sruti").prepend($("sruti").options[11]);
+$("sruti").value = 11;
 
 const saHz = () => 130.813 * Math.pow(2, +$("sruti").value / 12) * (+$("sruti").value > 6 ? 0.5 : 1);
 const hz = semi => saHz() * Math.pow(2, semi / 12);
@@ -121,11 +181,26 @@ const BODY = {
   veena: [["peaking", 220, 4, 1.1], ["peaking", 950, 3, 0.9], ["highshelf", 4200, -7, 0.7]],
   bow:   [["peaking", 290, 5, 2.5], ["peaking", 520, 4, 2], ["peaking", 1300, -4, 1.2], ["peaking", 2700, 6, 1.1], ["lowpass", 6000, 0, 0.6]],
   flute: [["peaking", 850, 2, 0.8], ["lowpass", 5200, 0, 0.6]],
+  // The voices sing swara names; these are the vowel "aa": mouth resonances, which stay where they are while the pitch moves.
+  male:   [["peaking", 700, 13, 4], ["peaking", 1150, 11, 6], ["peaking", 1850, -9, 1.5], ["peaking", 2600, 13, 6], ["peaking", 3200, 9, 7], ["lowpass", 4800, 0, 0.7]],
+  female: [["peaking", 790, 10, 4], ["peaking", 1490, 11, 6], ["peaking", 2150, -8, 1.5], ["peaking", 2890, 12, 6], ["peaking", 3900, 8, 7], ["lowpass", 5500, 0, 0.7]],
 };
+// "ee", for Ri and Ni.
+BODY.male_i = [["peaking", 310, 14, 3], ["peaking", 1100, -10, 1.2], ["peaking", 2200, 15, 6], ["peaking", 2950, 11, 7], ["lowpass", 4800, 0, 0.7]];
+BODY.female_i = [["peaking", 370, 11, 3], ["peaking", 1300, -10, 1.2], ["peaking", 2310, 14, 6], ["peaking", 2930, 10, 7], ["lowpass", 5500, 0, 0.7]];
+BODY.singer = BODY.singer_i = BODY.singer2_i = BODY.plain = [];   // already shaped: the recording, and the consonants
+// Trial for comparison: the recorded "aa" with its mouth resonances brought out more.
+BODY.singer2 = [["peaking", 700, 8, 3], ["peaking", 1150, 7, 4], ["peaking", 2700, 9, 3]];
+const SUNG = { male: 1, female: 2, singer: 1, singer2: 1 };   // singing voices, and how far above the pad's Sa each one sings
 const render = (kind, line, saHz_, sr, notes, tail) => kind === "veena"
-  ? Tone.veena(line, STEP, saHz_, sr, notes, tail) : Tone.blown(kind, line, STEP, saHz_, sr, notes, tail);
+  ? Tone.veena(line, STEP, saHz_, sr, notes, tail) : wind(kind, line, STEP, saHz_ * (SUNG[kind] || 1), sr, notes, tail);
+// Everything that is not a plucked string: modelled, or the recorded singer.
+const wind = (kind, ...args) => SUNG[kind] ? Swaram.render(kind, ...args) : Tone.blown(kind, ...args);
+// The syllable for a pitch: first letter of the raga swara nearest to it.
+const syllable = semi => nearest(((semi % 12) + 12) % 12).name[0];
 // A source for a rendered buffer, coloured by that instrument's body.
 function modelSource(kind, samples) {
+  if (samples.a) return voiceSource(kind, samples);
   const buffer = ac.createBuffer(1, samples.length, ac.sampleRate);
   buffer.getChannelData(0).set(samples);
   const src = ac.createBufferSource(); src.buffer = buffer;
@@ -135,6 +210,17 @@ function modelSource(kind, samples) {
     b.Q.value = type === "lowpass" ? 20 * Math.log10(q) : q;   // Web Audio takes lowpass Q in dB
     out.connect(b); out = b;
   }
+  return { src, out };
+}
+// A sung line is three sounds played together: "aa", "ee" and consonants, each through its own filters.
+function voiceSource(kind, { a, i, c }) {
+  const parts = [modelSource(kind, a), modelSource(kind + "_i", i), modelSource("plain", c)], out = ac.createGain();
+  for (const p of parts) p.out.connect(out);
+  const all = f => parts.forEach(p => f(p.src));
+  const src = {
+    start: t => all(s => s.start(t)), stop: t => all(s => s.stop(t)),
+    playbackRate: { setTargetAtTime: (...args) => all(s => s.playbackRate.setTargetAtTime(...args)) },
+  };
   return { src, out };
 }
 function audio() {
@@ -162,11 +248,14 @@ function audio() {
   return ac;
 }
 
+// The recorded voice is offered only once its notes have loaded.
+Singer.ready.then(ok => { if (ok) for (const [name, value] of [["Male singer", "singer"], ["Male singer, open aa", "singer2"]]) $("voice").add(new Option(name, value), $("voice").querySelector('option[value="flute"]')); });
+
 // Touch playing with the models: render one long note, then bend it by changing the playback rate.
 function startModel(semi) {
   const a = audio(), t = a.currentTime, f = hz(semi), kind = $("voice").value;
-  const seconds = kind === "veena" ? 8 : 20;
-  const { src, out } = modelSource(kind, render(kind, new Float32Array(seconds / STEP), f, a.sampleRate, [{ t: 0 }], 0));
+  const seconds = kind === "veena" ? 8 : SUNG[kind] ? 12 : 20;   // shorter for a voice, so it answers sooner
+  const { src, out } = modelSource(kind, render(kind, new Float32Array(seconds / STEP), f, a.sampleRate, [{ t: 0, syl: SUNG[kind] ? syllable(semi) : "" }], 0));
   const amp = a.createGain();
   out.connect(amp); amp.connect(master);
   src.start(t);
@@ -177,7 +266,7 @@ function startModel(semi) {
 }
 
 function startVoice(semi) {
-  if (on("newtone")) return startModel(semi);
+  if (on("newtone") || SUNG[$("voice").value]) return startModel(semi);   // the voices have only the model
   const a = audio(), t = a.currentTime, kind = $("voice").value;
   const osc = a.createOscillator(), filt = a.createBiquadFilter(), amp = a.createGain();
   const f = hz(semi);
@@ -380,8 +469,8 @@ function playPhrase(index) {
   const phrase = alap.set[index];
   const { line, starts } = pitchLine(phrase);
   const a = audio(), len = line.length * STEP, kind = $("voice").value;
-  if (on("newtone")) {   // rendering takes a moment, so read the clock afterwards
-    const notes = starts.map((s, i) => ({ t: s, rest: phrase[i][2] === "r" }));
+  if (on("newtone") || SUNG[kind]) {   // rendering takes a moment, so read the clock afterwards
+    const notes = starts.map((s, i) => ({ t: s, rest: phrase[i][2] === "r", slur: !!alap.legato && i > 0 && phrase[i - 1][2] !== "r", syl: swaraName(phrase[i][0])[0] }));
     const { src, out } = modelSource(kind, render(kind, line, saHz(), a.sampleRate, notes));
     const gate = a.createGain(), t = a.currentTime + 0.1;
     out.connect(gate); gate.connect(master);
@@ -427,7 +516,8 @@ function follow(index, osc, amp, line, starts, t, len) {
 function stopAlapana() {
   if (!alap) return;
   clearTimeout(alap.timer);
-  alap.amp.disconnect();
+  if (alap.replay) alap.replay.stop();
+  if (alap.amp) alap.amp.disconnect();
   try { alap.osc.stop(); } catch (e) {}
   if (alap.labels) { $("tala").setAttribute("aria-pressed", "false"); talaPattern = ADI; $("tala").textContent = "Adi tala"; }
   alap = null;
@@ -441,6 +531,8 @@ function stopAlapana() {
   $("kriti").setAttribute("aria-pressed", "false");
   $("kriti").textContent = "Play Vatapi";
   $("phrase").textContent = "";
+  $("todi").setAttribute("aria-pressed", "false");
+  $("todi").textContent = "Todi alapana (3 min)";
 }
 const ADI = [2,0,0,0,1,0,1,0];
 function playPiece(button, sections, ragaName, pattern, talaName, bpm) {
@@ -463,21 +555,32 @@ function playPiece(button, sections, ragaName, pattern, talaName, bpm) {
 $("kriti").addEventListener("click", () => playPiece($("kriti"), KRITI, "Hamsadhwani", ADI, "Adi tala"));
 $("note3").addEventListener("click", () => playPiece($("note3"), NOTE3, "Shankarabharanam", [2,0,0], "Thisra eka", 90));
 // An alapana written in SwaraScript.
-async function playWrittenAlapana(path) {
+async function playWrittenAlapana(path, button = $("alap"), legato = false) {
   audio();
   const res = SwaraScript.compile(await (await fetch(path, { cache: "no-cache" })).text(), { RAGAS, SRUTIS });
   if (alap || res.errors.length || res.piece.raga !== $("raga").value) return;   // something else started meanwhile
   PL = Object.assign({}, res.piece.opts);
-  alap = { set: [res.piece.notes], labels: res.piece.labels };
+  alap = { set: [res.piece.notes], labels: res.piece.labels, legato };   // in the chosen sruti
   $("drone").setAttribute("aria-pressed", "true");
-  $("alap").setAttribute("aria-pressed", "true");
-  $("alap").textContent = "Stop alapana";
+  button.setAttribute("aria-pressed", "true");
+  button.textContent = "Stop";
   playPhrase(0);
 }
+$("todi").addEventListener("click", () => {
+  if (alap) return stopAlapana();
+  $("raga").value = "Todi"; if (!SUNG[$("voice").value]) $("voice").value = "bow";
+  playWrittenAlapana("samples/todi-alapana.swara", $("todi"), true);
+});
 $("alap").addEventListener("click", () => {
   if (alap) return stopAlapana();
   if (raga().alapana) return playWrittenAlapana(raga().alapana);
-  if (!ALAPANA[$("raga").value]) { $("raga").value = "Todi"; }
+  if (!ALAPANA[$("raga").value]) {   // ragas learnt from a recording use it
+    if ($("msgtrack").value && [...$("msgtrack").options].some(o => o.value === "ab") && $("raga").value === "Ananda Bhairavi") {
+      const sruti = $("sruti").value;   // keep the chosen sruti
+      $("msgtrack").value = "ab"; $("msgtrack").dispatchEvent(new Event("change")); $("sruti").value = sruti; return $("msgnew").click();
+    }
+    $("raga").value = "Todi";
+  }
   audio();
   $("drone").setAttribute("aria-pressed", "true");
   $("alap").setAttribute("aria-pressed", "true");
@@ -486,6 +589,33 @@ $("alap").addEventListener("click", () => {
   playPhrase(0);
 });
 $("raga").addEventListener("change", stopAlapana);
+
+// ---------- header: one Play button for the written pieces, and the More panel ----------
+// The four piece buttons stay in the page (hidden) and keep their own play and stop logic.
+const PIECES = ["alap", "todi", "kriti", "note3"];
+let viaPiece = false;   // "Alapana of this raga" can start a recording's movements (the msgnew button)
+const piecePlaying = () => PIECES.some(on) || (viaPiece && on("msgnew"));
+function showPiece() {
+  const playing = piecePlaying();
+  $("pieceplay").textContent = playing ? "■" : "▶";
+  $("pieceplay").setAttribute("aria-pressed", String(playing));
+  $("pieceplay").setAttribute("aria-label", playing ? "Stop piece" : "Play piece");
+}
+for (const id of [...PIECES, "msgnew"]) new MutationObserver(showPiece).observe($(id), { attributes: true, attributeFilter: ["aria-pressed"] });
+$("pieceplay").addEventListener("click", () => {
+  const wasPlaying = piecePlaying();
+  stopAlapana();
+  if (wasPlaying) return;
+  viaPiece = true;
+  $($("piece").value).click();
+});
+for (const id of ["msg", "msgnew"]) $(id).addEventListener("click", e => { if (e.isTrusted) viaPiece = false; }, true);
+$("piece").addEventListener("change", () => { if (piecePlaying()) stopAlapana(); });
+$("morebtn").addEventListener("click", () => {
+  const open = $("more").hidden;
+  $("more").hidden = !open;
+  $("morebtn").setAttribute("aria-expanded", String(open));
+});
 
 // ---------- tambura and tala, scheduled slightly ahead ----------
 let droneNext = 0, droneStep = 0, talaNext = 0, talaStep = 0, talaPattern = [2,0,0,0,1,0,1,0];
@@ -722,7 +852,7 @@ async function loadSample(path) {
   try { $("swtext").value = await (await fetch(path)).text(); $("swmsgs").textContent = ""; compileText(); }
   catch (e) { $("swmsgs").innerHTML = `<span class="e">Could not load ${esc(path)}</span>`; }
 }
-$("sample").addEventListener("change", () => { if ($("sample").value) loadSample($("sample").value); });
+$("sample").addEventListener("change", () => { const v = $("sample").value; if (v && !v.startsWith("rec:")) loadSample(v); });
 {
   let saved = null;
   try { saved = localStorage.getItem("swarascript-text"); } catch (e) {}
@@ -732,6 +862,9 @@ $("sample").addEventListener("change", () => { if ($("sample").value) loadSample
 resize();
 requestAnimationFrame(frame);
 </script>
-<script src="draw.js?v=14"></script>
+<script src="draw.js?v=18"></script>
+<script src="tidy.js?v=2"></script>
+<script src="notation.js?v=6"></script>
+<script src="replay.js?v=32"></script>
 </body>
 </html>

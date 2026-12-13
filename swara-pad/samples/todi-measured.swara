@@ -1,0 +1,52 @@
+# Todi gamaka shapes measured from the pitch of a violin alapana.
+# Curves are (time 0..1, semitones from the swara). Only pitch and timing were measured, not bowing.
+# Each section plays one movement. Compare 1 and 2, then edit or keep what sounds right.
+title:  Todi, measured gamakas
+raga:   Todi
+sruti:  C#
+tala:   none
+nadai:  4
+tempo:  60
+
+# Ga swings between R2 and M, about three swings a second
+gamaka ga-shake:
+  on: G
+  curve: (0,-1) (0.25,2) (0.5,-1) (0.75,2) (1,-1)
+  stretch: fit
+
+# Ri reached from Sa and released
+gamaka ri-from-sa:
+  on: R
+  curve: (0,-1) (0.4,0) (0.6,0) (1,-1)
+  stretch: fit
+
+# Da reached from Pa
+gamaka da-from-pa:
+  on: D
+  curve: (0,-0.9) (0.5,0) (1,-0.9)
+  stretch: fit
+
+# Da leaning up to Ni, slow and wide
+gamaka da-to-ni:
+  on: D
+  curve: (0,-0.4) (0.55,1.75) (1,-0.4)
+  stretch: fit
+
+# upper Sa touching upper Ri
+gamaka sa-to-ri:
+  on: S
+  curve: (0,0.1) (0.45,1) (1,0.1)
+  stretch: fit
+
+[1 Ga, measured: two quick swings]
+s: M , , , G{ga-shake} , , R , , , S , , , - , - ,
+[2 Ga, as the app plays it now: two slow swings]
+s: M , , , G~ , , , , , R , , , S , , , - , - ,
+[3 Ri from Sa]
+s: S , , , R{ri-from-sa} , , S , , , - , - ,
+[4 Da from Pa]
+s: P , , , D{da-from-pa} , , P , , , - , - ,
+[5 Da to Ni]
+s: P , , , D{da-to-ni} , , , P , , , - , - ,
+[6 Upper Sa with Ri]
+s: N , , , S'{sa-to-ri} , , N , D , , , - , - ,

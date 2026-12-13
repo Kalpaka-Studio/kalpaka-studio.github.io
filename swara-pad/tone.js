@@ -62,9 +62,12 @@ const Tone = (() => {
     return out;
   }
 
-  // Violin and flute. notes: [{ t: seconds, rest: bool }]. No pitch vibrato, so it never blurs a gamaka.
+  // Violin, flute and the two singing voices. notes: [{ t: seconds, rest: bool }]. No pitch vibrato, so it never blurs a gamaka.
   const BLOWN = {
     bow:   { harmonics: 60, amp: n => (n % 8 === 0 ? 0.25 : 1) / n, level: 0.13, attack: 0.07, dip: 0.65, noise: 0.05, flutter: 0.05 },
+    // Singing: only the vocal-fold buzz and breath are made here; the "aa" mouth shape is added by filters in the page.
+    male:   { harmonics: 60, amp: n => Math.pow(n, -1.15), level: 0.125, attack: 0.09, dip: 0.6, noise: 0.07, flutter: 0.06 },
+    female: { harmonics: 40, amp: n => Math.pow(n, -1.3), level: 0.125, attack: 0.09, dip: 0.6, noise: 0.11, flutter: 0.06 },
     flute: { harmonics: 6, amp: n => [0, 1, 0.3, 0.12, 0.05, 0.025, 0.012][n], level: 0.17, attack: 0.06, dip: 0.45, noise: 0.22, flutter: 0.08 },
   };
   const SIZE_T = 2048, tables = new Map();
@@ -83,15 +86,16 @@ const Tone = (() => {
     return tables.get(key);
   }
 
-  function blown(kind, line, step, saHz, sr, notes, tail = 0.4) {
+  // gain (optional): loudness 0..1 for every entry of `line`, used to follow a measured performance.
+  function blown(kind, line, step, saHz, sr, notes, tail = 0.4, gain = null) {
     const v = BLOWN[kind], total = Math.ceil((line.length * step + tail) * sr), out = new Float32Array(total);
     const end = line.length * step, BLOCK = 32, noise = rng(4321);
-    let ni = 0, rest = false, since = 0, env = 0, phase = 0, wave = null, f = saHz, inc = 0;
+    let ni = 0, rest = false, slur = false, since = 0, env = 0, phase = 0, wave = null, f = saHz, inc = 0;
     let jitter = 0, jitterTo = 0, swell = 0, swellTo = 0, low = 0, band = 0, lp = 0, coef = 0;
     const rise = 1 - Math.exp(-3 / (v.attack * sr)), fall = 1 - Math.exp(-3 / (0.09 * sr));
     for (let n = 0; n < total; n++) {
       const time = n / sr;
-      while (ni < notes.length && time >= notes[ni].t) { rest = !!notes[ni].rest; since = 0; ni++; }
+      while (ni < notes.length && time >= notes[ni].t) { rest = !!notes[ni].rest; slur = !!notes[ni].slur; since = 0; ni++; }
       if (n % BLOCK === 0) {
         if (n % (BLOCK * 160) === 0) { jitterTo = noise(); swellTo = noise(); }   // slow, small human unsteadiness
         jitter += 0.02 * (jitterTo - jitter); swell += 0.02 * (swellTo - swell);
@@ -103,8 +107,9 @@ const Tone = (() => {
         coef = 2 * Math.sin(Math.PI * Math.min(f * 2, sr / 6) / sr);
       }
       // A new note eases off the bow (or tongues the flute) for a moment, so repeated swaras stay distinct.
-      const accent = ni > 1 && since < 0.035 ? v.dip : 1;
-      const target = rest || time >= end ? 0 : accent * (1 + v.flutter * swell);
+      const accent = !slur && ni > 1 && since < 0.035 ? v.dip : 1;   // slurred notes share one bow
+      const level = gain ? gain[Math.min(gain.length - 1, Math.floor(time / step))] : 1;
+      const target = rest || time >= end ? 0 : level * accent * (1 + v.flutter * swell);
       env += (target > env ? rise : fall) * (target - env);
       const p = Math.floor(phase), tone = wave[p] + (wave[p + 1] - wave[p]) * (phase - p);
       const white = noise();
@@ -113,7 +118,7 @@ const Tone = (() => {
         low += coef * band;
         band += coef * (white - low - 0.35 * band);
         air = band * 0.35 * (1 + 1.5 * Math.max(0, 1 - since / 0.08));
-      } else {                  // bow hair: hiss that pulses with the string
+      } else {                  // bow hair (or a singer's breath): hiss that pulses with the string or vocal folds
         lp += 0.3 * (white - lp);
         air = (white - lp) * (0.5 + 0.5 * p / SIZE_T);
       }

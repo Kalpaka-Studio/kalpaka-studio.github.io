@@ -1,0 +1,5 @@
+Sung "aa" and "i" notes cut from VocalSet 1.1 (singer m1, baritone; straight-tone scales and arpeggios).
+VocalSet: A Singing Voice Dataset, by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo.
+https://doi.org/10.5281/zenodo.1193957
+Licensed under Creative Commons Attribution 4.0 International: https://creativecommons.org/licenses/by/4.0/
+Changes: trimmed to single steady notes and levelled.

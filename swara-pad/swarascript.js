@@ -353,7 +353,22 @@ function compile(srcText, ctx) {
       }
     }
     if (L.braces) {
-      if (/^[\w-]+$/.test(L.braces)) {
+      // A path of swaras, e.g. G{R M G}: the note travels through them in turn, in equal times.
+      const path = L.braces.split(/\s+/);
+      if (path[0] !== "," && path.every(w => w === "," || /^['.]*[SRGMPDN][123]?['.]*$/.test(w))) {
+        const pts = [];
+        path.forEach((w, i) => {
+          const u = path.length > 1 ? i / (path.length - 1) : 0;
+          if (w === ",") { if (pts.length) pts.push([u, pts[pts.length - 1][1]]); return; }   // stay
+          const p = parseNoteStr(w, ln), s = p ? semiFor(p, ln) : null;
+          if (s === null) return;
+          // without an octave mark, a swara means the one nearest to the note
+          const off = /['.]/.test(w) ? s - ev.semi : wrap6(mod12(s) - mod12(ev.semi));
+          pts.push([u, off]);
+        });
+        if (pts.length === 1) pts.push([1, pts[0][1]]);
+        if (pts.length > 1) g = { type: "curve", pts, smooth: true, fixedSec: 0 };
+      } else if (/^[\w-]+$/.test(L.braces)) {
         const d = defs[L.braces.toLowerCase()];
         if (!d) err(ln, `gamaka '${L.braces}' is not defined`); else g = defToG(d, ev, null, ln);
       } else if (L.braces[0] === "~") {
