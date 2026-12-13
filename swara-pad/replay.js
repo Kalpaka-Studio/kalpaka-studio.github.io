@@ -1,11 +1,13 @@
-// Private study: a measured performance (pitch and loudness every 10 ms) replayed, or its movements
-// rejoined into a new alapana, on the violin, veena or voice models. The data lives in local-only/, which is
-// never published; without it these controls stay hidden.
+// A measured performance (pitch and loudness every 10 ms) replayed, or its movements rejoined into a new
+// alapana, on the violin, veena or voice models.
 "use strict";
 (() => {
   // Each measured performance: its raga, the app sruti that matches it, and the length of each section
   // of a new alapana relative to the full arc (shorter recordings get a shorter one).
-  const TRACKS = [];   // private study recordings are not published
+  const TRACKS = [
+    { id: "todi", name: "Todi (11 minutes)", raga: "Todi", sruti: 1, path: "recordings/todi.json", scale: 1 },
+    { id: "ab", name: "Ananda Bhairavi", raga: "Ananda Bhairavi", sruti: 4, path: "recordings/ananda-bhairavi.json", scale: 0.6 },
+  ];
   const HOP = 0.01, pick = $("msgtrack");
   const box = $("msgbox"), replayBtn = $("msg"), newBtn = $("msgnew"), from = $("msgfrom"), take = $("msgtake"), voice = $("voice");
   const PLAY = "▶ Replay", STOP = "■ Stop";
