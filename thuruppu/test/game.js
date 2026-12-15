@@ -78,7 +78,7 @@ applyTeams();
 // The one version for the web link and the Android/iOS app (shown in the menu).
 // android/app/build.gradle reads `name` and `build` from this line, so keep its shape.
 // Bump `build` on every publish; bump `name` for each release (1.0.2 -> 1.0.3 for fixes, 1.1.0 for features).
-const APP_VERSION = { name: '1.10.0', build: 28, date: '15 Dec 2026', note: 'Kunukku: the Joker is now a vellakka earring, with a ceremony; a round is annulled when one side holds every thuruppu' };
+const APP_VERSION = { name: '1.10.1', build: 29, date: '15 Dec 2026', note: 'Kunukku: the Joker is now a vellakka earring, with a ceremony; a round is annulled when one side holds every thuruppu; How to play explains the Malayalam words' };
 // How long each automatic step waits (ms). The online server has its own matching times (TRICK_MS, SPEED_X).
 // The end of a round has no timer offline: the cards stay until you tap "See result".
 const SPEEDS = {
@@ -1043,8 +1043,23 @@ function rulesHTML() {
   const tabs = `<div class="seg rtabs" role="tablist">${['56', '28', 'tp'].map(id =>
     `<button class="segbtn ${g === id ? 'on' : ''}" data-rules="${id}">${id === 'tp' ? 'Thani Pidi' : id}</button>`).join('')}</div>`;
   const body = g === '28' ? rules28HTML() : g === 'tp' ? rulesTPHTML() : rules56HTML();
-  return `<div class="box rules"><h2>How to play</h2>${tabs}${body}${friendsRulesHTML()}
+  return `<div class="box rules"><h2>How to play</h2>${wordsHTML()}${tabs}${body}${friendsRulesHTML()}
   <div class="row end"><button class="btn primary" data-act="back">Got it</button></div></div>`;
+}
+
+/** The Malayalam words the game uses, in English, for players who don't speak it. Shown above every game's rules. */
+function wordsHTML() {
+  const words = [
+    ['Thuruppu', 'the trump suit, and any card of it'],
+    ['Pidi', 'a trick: the cards played in one turn around the table, won by the best card (literally “a catch”)'],
+    ['Kooli', 'the payment cards each side starts with; the loser of a round pays the winner (literally “wages”)'],
+    ['Kunukku', 'an earring: the penalty for a side that loses a round and can’t pay its kooli in full'],
+    ['Vellakka', 'a tender baby coconut, hung on an <b>eerkkili</b> (a splinter of coconut leaf) to make the kunukku'],
+    ['Ola', 'a coconut leaf; the cap worn from the third kunukku is woven from it'],
+    ['Thani', 'alone: a call to play all 8 pidi by yourself, and <b>Thani Pidi</b>, the game where each plays for themselves'],
+  ];
+  return `<details class="words"><summary>Words used in the game</summary>
+  <dl>${words.map(([w, m]) => `<dt>${w}</dt><dd>${m}</dd>`).join('')}</dl></details>`;
 }
 
 function rules28HTML() {
@@ -1098,7 +1113,7 @@ function rules56HTML() {
   <p>If the bidding team takes at least its bid it scores 1 (28–39), 2 (40–47), 3 (48–55) or 4 (56). If it falls short, the other team scores 2 (28–39), 3 (40–47), 4 (48–55) or 5 (56). Thani scores the same as 56. A COT scores 2 if made and 3 to the other team if not.</p>
   <p>The Scoring setting picks how those game points are used: <b>Kooli &amp; Kunukku</b> (the default) or <b>First to 12</b>.</p>
   <p><b>First to 12</b>: game points add up and the first team to ${TARGET} wins the match.</p>
-  <p><b>Kooli &amp; Kunukku</b>: each team starts with 7 <b>kooli</b> cards (the payment cards). After each round the losing team pays the winners as many kooli cards as the game points. A team can play on with no kooli left (14 · 0) and win cards back. Only when a team loses a round and <b>can't pay in full</b> (it owes more cards than it has) does it get a <b>kunukku</b> on every member, and the kooli is shared out 7 and 7 again. A kunukku is a makeshift earring: a vellakka (baby coconut) on an eerkkili. The first hangs from one ear, the second from the other, the third is an ola (coconut-leaf) cap, the fourth a second layer on the cap, and from the fifth the number shows on top. The 🥥 count in the top bar is the team's kunukku right now; each player wears their own on their seat. Kooli cards are in team colours: a team that pays gives back the other team's cards first, so a kooli of 10 shows as 7 of its own colour plus 3 won. To remove a kunukku, the team must win the bidding and make the bid (any bid, Thani or a made COT): in the very first round after its latest kunukku, every member removes one; after that, only the player who made the winning bid removes one of their own.</p>
+  <p><b>Kooli &amp; Kunukku</b>: each team starts with 7 <b>kooli</b> cards (the payment cards). After each round the losing team pays the winners as many kooli cards as the game points. A team can play on with no kooli left (14 · 0) and win cards back. Only when a team loses a round and <b>can't pay in full</b> (it owes more cards than it has) does it get a <b>kunukku</b> on every member, and the kooli is shared out 7 and 7 again. A kunukku is a makeshift earring: a vellakka (baby coconut) on an eerkkili. The first hangs from one ear, the second from the other, the third is an ola (coconut-leaf) cap, the fourth a second layer on the cap, and from the fifth the number shows on top. The vellakka count in the top bar is the team's kunukku right now; each player wears their own on their seat. Kooli cards are in team colours: a team that pays gives back the other team's cards first, so a kooli of 10 shows as 7 of its own colour plus 3 won. To remove a kunukku, the team must win the bidding and make the bid (any bid, Thani or a made COT): in the very first round after its latest kunukku, every member removes one; after that, only the player who made the winning bid removes one of their own.</p>
   <p><b>Career score</b> (in the menu and the round summary): every round's game points keep adding up in the background, whichever scoring you play. A new Ace draw starts it again.</p>
 `;
 }
