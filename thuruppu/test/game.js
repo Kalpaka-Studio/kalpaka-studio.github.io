@@ -78,7 +78,7 @@ applyTeams();
 // The one version for the web link and the Android/iOS app (shown in the menu).
 // android/app/build.gradle reads `name` and `build` from this line, so keep its shape.
 // Bump `build` on every publish; bump `name` for each release (1.0.2 -> 1.0.3 for fixes, 1.1.0 for features).
-const APP_VERSION = { name: '1.9.0', build: 26, date: '14 Dec 2026', note: 'Bots: Standard, Skilled or Expert (offline); trick is now pidi, kitty is now kooli' };
+const APP_VERSION = { name: '1.9.0', build: 27, date: '15 Dec 2026', note: 'Bots: Standard, Skilled or Expert (offline); trick is now pidi, kitty is now kooli' };
 // How long each automatic step waits (ms). The online server has its own matching times (TRICK_MS, SPEED_X).
 // The end of a round has no timer offline: the cards stay until you tap "See result".
 const SPEEDS = {
@@ -392,7 +392,7 @@ function renderTop() {
     <div class="chip"><label>Pidi</label><span>${trickNo}/8 · <b>${trickPoints(R.plays)}</b>pt</span></div>
     ${v.solo
       ? `<div class="chip"><label>Points</label><span><b>${R.captured[0]}</b>–${R.captured[1]}</span></div>`
-      : `<div class="chip"><label>Round</label><span><span class="t0c">${R.captured[0]}</span>–<span class="t1c">${R.captured[1]}</span></span></div>`}`;
+      : `<div class="chip"><label>Points</label><span><span class="t0c">${R.captured[0]}</span>–<span class="t1c">${R.captured[1]}</span></span></div>`}`;
 }
 
 function renderTable() {
