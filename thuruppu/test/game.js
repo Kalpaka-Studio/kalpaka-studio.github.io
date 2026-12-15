@@ -78,7 +78,7 @@ applyTeams();
 // The one version for the web link and the Android/iOS app (shown in the menu).
 // android/app/build.gradle reads `name` and `build` from this line, so keep its shape.
 // Bump `build` on every publish; bump `name` for each release (1.0.2 -> 1.0.3 for fixes, 1.1.0 for features).
-const APP_VERSION = { name: '1.9.0', build: 27, date: '15 Dec 2026', note: 'Bots: Standard, Skilled or Expert (offline); trick is now pidi, kitty is now kooli' };
+const APP_VERSION = { name: '1.10.0', build: 28, date: '15 Dec 2026', note: 'Kunukku: the Joker is now a vellakka earring, with a ceremony; a round is annulled when one side holds every thuruppu' };
 // How long each automatic step waits (ms). The online server has its own matching times (TRICK_MS, SPEED_X).
 // The end of a round has no timer offline: the cards stay until you tap "See result".
 const SPEEDS = {
@@ -178,10 +178,11 @@ function finishDraw() {
 // Seat 0 is played by you; the engine's nextStep() says when a bot moves or a trick is collected,
 // and we wait a little before each so the table is easy to follow.
 Engine.emit = (type, d) => {
-  if (type === 'round') { UI.sel = null; UI.bidPick = null; UI.ntAsk = false; UI.thaniArm = null; }
+  if (type === 'round') { UI.sel = null; UI.bidPick = null; UI.ntAsk = false; UI.thaniArm = null; UI.knk = null; knkTimers.forEach(clearTimeout); }
   else if (type === 'flash') { if (!d.suit) flashText(fmt(d.label), fmt(d.big)); }   // the thuruppu has its own big card
   else if (type === 'decided') UI.overlay = 'decided';
-  else if (type === 'roundEnd') { addCareer(d); UI.overlay = 'round'; }
+  else if (type === 'annul') UI.overlay = 'annul';
+  else if (type === 'roundEnd') { addCareer(d); UI.overlay = startKunukku(d) ? null : 'round'; }
 };
 const STEP_DELAY = {
   bot: () => delay('bot'), botTrump: () => delay('bot') + 300, botCard: () => delay('botCard'), show: () => delay('bot') + 600,
@@ -191,7 +192,7 @@ function schedule() {
   clearTimeout(timer);
   if (NET.on) return;                                  // online, the server moves the bots
   const st = G && nextStep();
-  if (!st || st.kind === 'decided') return;            // end of round: waits for "See result"
+  if (!st || st.kind === 'decided' || st.kind === 'annul') return;   // waits for "See result" / "Deal again"
   const R = G.R;
   const wait = Math.max(STEP_DELAY[st.kind](), FX.showUntil - Date.now());     // not while the thuruppu is on show
   timer = setTimeout(() => { if (G.R !== R) return; st.run(); update(); }, wait);
@@ -233,7 +234,8 @@ function fmt(s) {
     .replace(/\{~(\d)\|([^|}]*)\|([^|}]*)\}/g, (_, p, third, you) => vb(+p, third, you))
     .replace(/\{&(\d)\|([^|}]*)\|([^|}]*)\}/g, (_, t, third, you) => +t === team(VIEWER) ? you : third)
     .replace(/\{#(\d)\}/g, (_, t) => TEAM_NAME[+t])
-    .replace(/\{\$(\d)\}/g, (_, t) => TEAM_SYM[+t]);
+    .replace(/\{\$(\d)\}/g, (_, t) => TEAM_SYM[+t])
+    .replace(/🥥/g, () => `<i class="jk-ic">${VELLAKKA}</i>`);       // the kunukku's own little vellakka
 }
 
 /**
@@ -245,6 +247,83 @@ function kittyParts(t) { const n = G.kitty[t]; return [Math.min(7, n), Math.max(
 function kittyText(t) {
   const [own, won] = kittyParts(t);
   return `<span class="t${t}c">${TEAM_SYM[t]} ${own}</span>${won ? ` + <span class="t${1 - t}c">${TEAM_SYM[1 - t]} ${won}</span>` : ''}`;
+}
+
+// ---------- Kunukku (the Joker penalty) ----------
+// A makeshift earring: a vellakka (baby coconut) on an eerkkili. 1st: one ear, 2nd: the other ear, 3rd: an ola
+// (coconut-leaf) cap, 4th: a second layer on the cap, 5th and on: the number on top. Inside the code it's still "joker".
+const VELLAKKA = `<svg viewBox="0 0 14 24" aria-hidden="true"><path d="M7 0V10" stroke="#e2c27f" stroke-width="1.6"/>
+  <ellipse cx="7" cy="16.5" rx="6" ry="6.8" fill="#8cc63f" stroke="#3f6b1d" stroke-width="1"/>
+  <path d="M3.2 11.4Q7 8.2 10.8 11.4L9.2 13.2H4.8Z" fill="#5a8f29"/><ellipse cx="4.9" cy="15.6" rx="1.5" ry="2.6" fill="#e4f5c4" opacity=".75"/></svg>`;
+// The cap: a woven ola band curving over the head, with leaflets standing up from it. `tall` is the second layer:
+// longer leaflets only, drawn behind the first so the crown grows taller.
+const olaCap = tall => `<svg viewBox="0 0 44 22" aria-hidden="true">
+  ${[[3, 12], [8, 6], [14, 2], [22, 0], [30, 2], [36, 6], [41, 12]].map(([x, y], i) => {
+    const bx = 9 + i * 4.3, by = 18 - Math.sin(i / 6 * Math.PI) * 4, ty = tall ? y - 4 : y;
+    return `<path d="M${bx} ${by}Q${(bx + x) / 2} ${ty + 4} ${x} ${ty}" stroke="${i % 2 ? '#7cb342' : '#b5dd6a'}" stroke-width="${tall ? 2.6 : 3.2}" stroke-linecap="round" fill="none"/>`;
+  }).join('')}
+  ${tall ? '' : `<path d="M6 20.5Q22 11 38 20.5" stroke="#d4ae55" stroke-width="4.6" fill="none" stroke-linecap="round"/>
+  <path d="M6 20.5Q22 11 38 20.5" stroke="#8a6a24" stroke-width="4.6" fill="none" stroke-dasharray="1 2.6" opacity=".55"/>`}</svg>`;
+/** How many kunukku seat p shows right now: during the ceremony, the ones still to be given (or taken) aren't counted yet. */
+function kunukkuCount(p) {
+  let n = (G.joker && G.joker[p]) || 0;
+  const c = UI.knk;
+  if (c) { if (c.give.includes(p) && !c.landed.has(p)) n--; if (c.off.includes(p) && !c.removed.has(p)) n++; }
+  return Math.max(0, n);
+}
+function kunukkuHTML(p) {
+  const n = kunukkuCount(p);
+  if (!n) return '';
+  const c = UI.knk, top = !c ? '' : c.fresh === p ? ' fresh' : c.falling === p ? ' falling' : '';
+  const at = k => k === n ? top : '';                       // the newest piece is the one given or taken
+  return `<span class="knk" title="${n} kunukku">
+    <i class="knk-ear l${at(1)}">${VELLAKKA}</i>${n >= 2 ? `<i class="knk-ear r${at(2)}">${VELLAKKA}</i>` : ''}
+    ${n >= 3 ? `<i class="knk-cap c1${at(3)}">${olaCap(false)}</i>` : ''}${n >= 4 ? `<i class="knk-cap c2${n === 4 ? top : ''}">${olaCap(true)}</i>` : ''}
+    ${n >= 5 ? `<b class="knk-num${top}">${n}</b>` : ''}</span>`;
+}
+/**
+ * The kunukku ceremony at the end of a round: those who removed one first (it drops off, 👏), then the team that
+ * couldn't pay, each member in turn getting theirs. The round summary opens after it. False if nothing to show.
+ */
+let knkTimers = [];
+function startKunukku(r) {
+  if (!r || !isKitty()) return false;
+  const give = r.jokerTo == null ? [] : solo() ? (r.jokerSeats || []) : seatList().filter(s => team(s) === r.jokerTo);
+  const off = r.jokerOff || [];
+  if (!give.length && !off.length) return false;
+  knkTimers.forEach(clearTimeout); knkTimers = [];
+  UI.knk = { give, off, landed: new Set(), removed: new Set(), fresh: null, falling: null, now: null, show: off.length ? 'off' : 'give',
+    to: r.jokerTo };
+  const steps = [];
+  let t = 1100;
+  for (const p of off) {
+    steps.push([t, k => { k.now = p; k.falling = p; }]); t += 700;
+    steps.push([t, k => { k.removed.add(p); k.falling = null; }]); t += 250;
+  }
+  if (give.length && off.length) { steps.push([t, k => { k.show = 'give'; k.now = null; }]); t += 1100; }
+  for (const p of give) { steps.push([t, k => { k.now = p; k.fresh = p; k.landed.add(p); }]); t += 850; }
+  steps.push([t + 1200, () => {
+    UI.knk = null;
+    if (!UI.overlay) UI.overlay = 'round'; else if (UI.overlay !== 'round') overlayReturn = 'round';
+    if (G) render();
+  }]);
+  const k0 = UI.knk;
+  for (const [at, fn] of steps) knkTimers.push(setTimeout(() => {
+    if (UI.knk !== k0) return;                              // a newer ceremony or a new deal took over
+    fn(k0);
+    if (G && UI.knk) { renderTable(); renderTop(); }
+  }, at));
+  return true;
+}
+/** The words in the middle of the table during the ceremony. */
+function kunukkuBanner() {
+  const c = UI.knk;
+  if (!c) return '';
+  const names = ps => ps.map(who).join(', ');
+  const big = c.show === 'off' ? 'Kunukku off 👏' : `<i class="jk-ic big">${VELLAKKA}</i> Kunukku!`;
+  const sub = c.show === 'off' ? `${names(c.off)} ${c.off.length > 1 ? 'remove one each' : vb(c.off[0], 'removes one', 'remove one')}`
+    : solo() ? `for ${names(c.give)}` : `for the ${TEAM_NAME[c.to]}: one each`;
+  return `<div class="knk-banner ${c.show}"><b>${big}</b><span>${sub}</span></div>`;
 }
 
 function setScoring(mode) {
@@ -299,6 +378,7 @@ function resume(g) {
   UI.overlay = R.phase === 'roundEnd' ? 'round' : null;
   UI.sel = null;
   if (R.decided && R.phase === 'play') { R.busy = false; endRound(); }   // was showing the early finish
+  if (R.annul && R.busy) UI.overlay = 'annul';                            // was announcing an annulled round
   update();                                                                // a pending trick or bot turn carries on
 }
 
@@ -359,7 +439,7 @@ function renderTop() {
   if (v.solo) {
     // Each player's kitty, with their Jokers.
     const short = s => esc(s === 0 && NAMES[0] === 'You' ? 'You' : NAMES[s].length > 7 ? NAMES[s].slice(0, 6) + '…' : NAMES[s]);
-    $('#match').innerHTML = `<div class="ms kit solo">${seatList().map(s => `<span class="sk ${R.bidder === s && R.phase !== 'bidding' ? 'bid' : ''}">${short(s)} <b>${G.kitty[s]}</b>${G.joker[s] ? `<i class="jk-tally">🃏${G.joker[s] > 1 ? G.joker[s] : ''}</i>` : ''}</span>`).join('')}</div>`;
+    $('#match').innerHTML = `<div class="ms kit solo">${seatList().map(s => `<span class="sk ${R.bidder === s && R.phase !== 'bidding' ? 'bid' : ''}">${short(s)} <b>${G.kitty[s]}</b>${G.joker[s] ? `<i class="jk-tally" title="Kunukku now"><i class="jk-ic">${VELLAKKA}</i>${G.joker[s] > 1 ? G.joker[s] : ''}</i>` : ''}</span>`).join('')}</div>`;
   } else if (isKitty()) {
     // Own-colour cards first, then any won from the other team (in that team's colour).
     const stack = t => { const [own, won] = kittyParts(t);
@@ -367,7 +447,7 @@ function renderTop() {
     // The team's Jokers right now: each one the team got and hasn't fully removed (the most any member holds),
     // not one per member.
     const held = t => Math.max(...seatList().filter(s => team(s) === t).map(s => G.joker[s]));
-    const tally = t => held(t) ? `<span class="jk-tally" title="Team Jokers now">🃏${held(t) > 1 ? held(t) : ''}</span>` : '';
+    const tally = t => held(t) ? `<span class="jk-tally" title="Team kunukku now"><i class="jk-ic">${VELLAKKA}</i>${held(t) > 1 ? held(t) : ''}</span>` : '';
     $('#match').innerHTML = `
       <div class="ms kit t0"><span class="ms-label" title="${TEAM_NAME[0]} (your team)">${TEAM_SYM[0]}</span><b>${G.kitty[0]}</b>${tally(0)}${stack(0)}</div>
       <span class="ms-to">kooli</span>
@@ -403,6 +483,7 @@ function renderTable() {
     const cls = ['seat', 'p' + p, 'team' + tc(p)];
     const active = ((isBidding(R) || R.phase === 'play') && R.turn === p) || (R.phase === 'trump' && R.bidder === p);
     if (active) cls.push('turn');
+    if (UI.knk && UI.knk.now === p) cls.push('knk-now');
     if (R.phase === 'play' && R.ask != null && R.bidder === p) cls.push('asked');
     let tags = '';
     if (G.dealer === p) tags += '<span class="tag dealer" title="Dealer">D</span>';
@@ -419,7 +500,7 @@ function renderTable() {
     if (isBidding(R) && R.lastBid[p] != null)
       bubble = `<span class="bubble ${R.lastBid[p] === 'Pass' ? 'pass' : ''}">${R.lastBid[p] === 'Pass' ? 'Pass' : bidLabel(R.lastBid[p])}</span>`;
     const count = p === 0 ? '' : `<span class="cnt">${R.hands[p].length}</span>`;
-    const jk = isKitty() && G.joker[p] > 0 ? `<span class="joker" title="Joker penalty">🃏${G.joker[p] > 1 ? '×' + G.joker[p] : ''}</span>` : '';
+    const jk = isKitty() ? kunukkuHTML(p) : '';
     html += `<div class="${cls.join(' ')}">
       <div class="av">${p === 0 ? `${jk}<span class="nm0">${esc(NAMES[0])}</span>` : `${esc(NAMES[p][0].toUpperCase())}${count}${jk}`}</div>
       ${p === 0 ? '' : `<div class="nm">${esc(NAMES[p])}</div>`}
@@ -437,6 +518,7 @@ function renderTable() {
       ${R.thani ? '<span class="tb-label">Thani</span>' : nt ? '' : '<span class="tb-label">Thuruppu</span>'}
       <span class="tb-sym">${nt ? 'No<br>trump' : SUIT_SYM[R.trump.suit]}</span></div>`;
   }
+  html += kunukkuBanner();
   if (R.phase === 'play' && R.ask != null) {
     html += `<div class="ask-banner"><b>${who(R.ask)} ${vb(R.ask, 'asks', 'ask')} for the thuruppu</b>${R.bidder === 0 ? '' : `<span>${who(R.bidder)} to show it</span>`}</div>`;
   }
@@ -527,6 +609,7 @@ function renderSheetBase() {
 
   if (R.phase === 'play' || R.phase === 'roundEnd') {
     if (R.busy && R.decided) { el.innerHTML = waitHTML('Round over', '', true); return; }
+    if (R.busy && R.annul) { el.innerHTML = waitHTML('Round annulled', 'Dealing again', true); return; }
     if (R.busy && R.plays.length) {
       const w = R.plays[winnerIndex(R.plays)].p;
       el.innerHTML = waitHTML(`${who(w)} ${vb(w, 'takes', 'take')} the pidi`, `+${trickPoints(R.plays)} for ${sideName(team(w))}`, true);
@@ -636,9 +719,10 @@ function renderOverlay() {
   else if (kind === 'log') o.innerHTML = logHTML();
   else if (kind === 'names') o.innerHTML = namesHTML();
   else if (kind === 'decided') o.innerHTML = decidedHTML();
+  else if (kind === 'annul') o.innerHTML = annulHTML();
   else if (kind === 'lastpidi') o.innerHTML = lastPidiHTML();
   else if (kind === 'draw') o.innerHTML = drawHTML();
-  else if (kind === 'confirmScoring') o.innerHTML = `<div class="box"><h2>Switch to ${UI.pendingScoring === 'kitty' ? 'Kooli &amp; Joker' : 'First to 12'}?</h2>
+  else if (kind === 'confirmScoring') o.innerHTML = `<div class="box"><h2>Switch to ${UI.pendingScoring === 'kitty' ? 'Kooli &amp; Kunukku' : 'First to 12'}?</h2>
       <p>The two scores can't be carried over, so a new match starts and the current score is lost. The career score carries on.</p>
       <div class="row end"><button class="btn" data-act="back">Keep playing</button><button class="btn primary" data-act="scoringYes">Switch and start</button></div></div>`;
   else if (kind === 'confirmShuffle') o.innerHTML = `<div class="box"><h2>Shuffle the teams?</h2>
@@ -696,10 +780,10 @@ function introHTML() {
       <li><b>3 · 2 · 1 · 1</b><span>points for J, 9, A, 10 (${v.total} in all)</span></li>
       ${id === 'tp'
         ? `<li><b>${v.open}+</b><span>opening bid; ${v.dbl} and up doubles the kooli cards</span></li>
-           <li><b>${VARIANTS.tp.kitty} each</b><span>kooli cards; can&rsquo;t pay and you get a Joker</span></li>`
+           <li><b>${VARIANTS.tp.kitty} each</b><span>kooli cards; can&rsquo;t pay and you get a kunukku</span></li>`
         : `<li><b>Thuruppu</b><span>the bid winner's hidden trump</span></li>
            ${scoring === 'kitty'
-             ? '<li><b>7 · 7</b><span>kooli cards; can&rsquo;t pay and your team gets a Joker</span></li>'
+             ? '<li><b>7 · 7</b><span>kooli cards; can&rsquo;t pay and your team gets a kunukku</span></li>'
              : `<li><b>${TARGET}</b><span>game points wins the match</span></li>`}`}
     </ul>
     <div class="col">
@@ -768,6 +852,20 @@ function decidedHTML() {
              : '<div class="row end"><button class="btn primary" data-act="seeResult">See result</button></div>'}</div>`;
 }
 
+/** The bidding side holds every thuruppu: the round is annulled and the same dealer deals it again. */
+function annulHTML() {
+  const R = G.R, a = R.annul || { suit: R.trump.suit, split: [] };
+  const holder = solo() ? `${who(R.bidder)} ${vb(R.bidder, 'holds', 'hold')}` : `${sideName(team(R.bidder))} holds`;
+  const split = a.split.map(x => `${who(x.p)} <b>${x.n}</b>`).join(' · ');
+  return `<div class="box decided">
+    <div class="verdict">Round ${G.roundNo} annulled</div>
+    <p>${holder} <b>every thuruppu</b>: ${suitHTML(a.suit)}. Nobody can cut against that, so the round doesn&rsquo;t count.</p>
+    ${split && !solo() ? `<p class="muted small">Thuruppu held: ${split}</p>` : ''}
+    <p class="muted small">No points, kooli or kunukku change. ${who(G.dealer)} ${vb(G.dealer, 'deals', 'deal')} round ${G.roundNo} again.</p>
+    ${NET.on ? '<p class="muted small center">Dealing again in a few seconds.</p>'
+             : '<div class="row end"><button class="btn primary" data-act="redeal">Deal again</button></div>'}</div>`;
+}
+
 function namesHTML() {
   const s = solo();
   const role = i => i === 0 ? 'You' : s ? 'Player' : i % 2 === 0 ? 'Partner' : 'Opponent';
@@ -803,7 +901,7 @@ function saveNames() {
 function scoringSeg() {
   return `<div class="seg" role="group" aria-label="Scoring">
     <span>Scoring</span>
-    <button class="segbtn ${scoring === 'kitty' ? 'on' : ''}" data-scoring="kitty">Kooli &amp; Joker</button>
+    <button class="segbtn ${scoring === 'kitty' ? 'on' : ''}" data-scoring="kitty">Kooli &amp; Kunukku</button>
     <button class="segbtn ${scoring === 'twelve' ? 'on' : ''}" data-scoring="twelve">First to 12</button>
   </div>`;
 }
@@ -889,10 +987,10 @@ function soloRoundHTML() {
       <div><dt>Bid</dt><dd><b>${r.bid}</b> by ${who(b)}${r.gain > 1 ? ' <span class="muted">(20+: double)</span>' : ''}</dd></div>
       <div><dt>Thuruppu</dt><dd>${suitHTML(R.trump.suit)}${R.trump.revealed ? '' : ' <span class="muted">(never revealed)</span>'}</dd></div>
       <div><dt>Kooli</dt><dd>${pay}</dd></div>
-      ${r.jokerOff && r.jokerOff.length ? `<div><dt>Joker removed</dt><dd>🃏 ${r.jokerOff.map(who).join(', ')}</dd></div>` : ''}
-      ${r.jokerSeats && r.jokerSeats.length ? `<div><dt>Joker!</dt><dd class="bad">🃏 ${r.jokerSeats.map(who).join(' and ')} couldn't pay; everyone back to ${VARIANTS.tp.kitty}</dd></div>` : ''}
+      ${r.jokerOff && r.jokerOff.length ? `<div><dt>Kunukku removed</dt><dd><i class="jk-ic">${VELLAKKA}</i> ${r.jokerOff.map(who).join(', ')}</dd></div>` : ''}
+      ${r.jokerSeats && r.jokerSeats.length ? `<div><dt>Kunukku!</dt><dd class="bad"><i class="jk-ic">${VELLAKKA}</i> ${r.jokerSeats.map(who).join(' and ')} couldn't pay; everyone back to ${VARIANTS.tp.kitty}</dd></div>` : ''}
       <div><dt>Kooli now</dt><dd>${seatList().map(s => `${who(s)} <b>${G.kitty[s]}</b>`).join(' · ')}</dd></div>
-      <div><dt>Jokers now</dt><dd>${G.joker.some(j => j > 0)
+      <div><dt>Kunukku now</dt><dd>${G.joker.some(j => j > 0)
         ? seatList().filter(s => G.joker[s] > 0).map(s => `${who(s)}${G.joker[s] > 1 ? ' ×' + G.joker[s] : ''}`).join(', ')
         : '<span class="muted">none</span>'}</dd></div>
     </dl>
@@ -924,10 +1022,10 @@ function roundHTML() {
         : `<div><dt>Thuruppu</dt><dd>${suitHTML(R.trump.suit)}${R.trump.revealed ? '' : ' <span class="muted">(never revealed)</span>'}</dd></div>`}
       ${r.kitty ? `
       <div><dt>Kooli</dt><dd>${TEAM_NAME[r.kitty.from]} ${r.kitty.from === 0 ? 'pay' : 'pays'} <b>${r.kitty.paid}</b> card${r.kitty.paid === 1 ? '' : 's'}</dd></div>
-      ${r.jokerOff && r.jokerOff.length ? `<div><dt>Joker removed</dt><dd>🃏 ${r.jokerOff.map(who).join(', ')}</dd></div>` : ''}
-      ${r.jokerTo != null ? `<div><dt>Joker!</dt><dd class="bad">🃏 ${TEAM_NAME[r.jokerTo]} couldn't pay; kooli reset to 7 · 7</dd></div>` : ''}
+      ${r.jokerOff && r.jokerOff.length ? `<div><dt>Kunukku removed</dt><dd><i class="jk-ic">${VELLAKKA}</i> ${r.jokerOff.map(who).join(', ')}</dd></div>` : ''}
+      ${r.jokerTo != null ? `<div><dt>Kunukku!</dt><dd class="bad"><i class="jk-ic">${VELLAKKA}</i> ${TEAM_NAME[r.jokerTo]} couldn't pay; kooli reset to 7 · 7</dd></div>` : ''}
       <div><dt>Kooli now</dt><dd>${TEAM_NAME[0]}: ${kittyText(0)}<br>${TEAM_NAME[1]}: ${kittyText(1)}</dd></div>
-      <div><dt>Jokers now</dt><dd>${G.joker.some(j => j > 0)
+      <div><dt>Kunukku now</dt><dd>${G.joker.some(j => j > 0)
         ? seatList().filter(s => G.joker[s] > 0).map(s => `<span class="t${team(s)}c">${esc(NAMES[s])}</span>${G.joker[s] > 1 ? ' ×' + G.joker[s] : ''}`).join(', ')
         : '<span class="muted">none</span>'}</dd></div>`
       : `
@@ -958,7 +1056,7 @@ function rules28HTML() {
   <h3>Thani and COT</h3>
   <p><b>Thani</b>: the caller plays alone against the two opponents (the partner sits out), with no thuruppu, and must win all 8 pidi. <b>COT</b>: on a bid under 20, the bidding team claims all 28 points.</p>
   <h3>Scoring</h3>
-  <p>Made: 1 (14–19), 2 (20–23), 3 (24–27) or 4 (28). Set: the other team scores 2, 3, 4 or 5. Thani scores like 28; COT 2 if made, 3 to the others if not. <b>First to 12</b> and <b>Kooli &amp; Joker</b> (7 · 7 kooli cards) work exactly as in 56.</p>`;
+  <p>Made: 1 (14–19), 2 (20–23), 3 (24–27) or 4 (28). Set: the other team scores 2, 3, 4 or 5. Thani scores like 28; COT 2 if made, 3 to the others if not. <b>First to 12</b> and <b>Kooli &amp; Kunukku</b> (7 · 7 kooli cards) work exactly as in 56.</p>`;
 }
 
 function rulesTPHTML() {
@@ -968,9 +1066,9 @@ function rulesTPHTML() {
   <h3>Bidding</h3>
   <p>The player right of the dealer must open with at least <b>12</b>. Bids go up in steps of 1 to 28. After all 8 cards are dealt there is a second round where anyone may raise to <b>20</b> or more; a new highest bidder picks the thuruppu afresh. There is no Thani call and no COT.</p>
   <h3>Play</h3>
-  <p>The highest bidder sets a hidden thuruppu exactly as in 56 and plays against the other two, who play together for that round. The bidder needs at least their bid in points from the pidi they take.</p>
-  <h3>Kooli and Joker</h3>
-  <p>Everyone starts with <b>${VARIANTS.tp.kitty}</b> kooli cards. If the bidder makes it, each of the other two gives the bidder 1 card. If the bidder fails, the bidder gives 1 card to each of the other two. A bid of <b>20 or more doubles</b> it: 2 cards each. You can play on with 0 cards. A player who has to pay and <b>can't pay in full</b> gets a <b>Joker</b>, and everyone goes back to ${VARIANTS.tp.kitty} cards. A bidder who makes their bid removes one of their own Jokers. The game has no end: play as long as you like.</p>`;
+  <p>The highest bidder sets a hidden thuruppu exactly as in 56 and plays against the other two, who play together for that round. The bidder needs at least their bid in points from the pidi they take. If the bidder alone holds every card of the thuruppu suit, the round is annulled and dealt again.</p>
+  <h3>Kooli and Kunukku</h3>
+  <p>Everyone starts with <b>${VARIANTS.tp.kitty}</b> kooli cards. If the bidder makes it, each of the other two gives the bidder 1 card. If the bidder fails, the bidder gives 1 card to each of the other two. A bid of <b>20 or more doubles</b> it: 2 cards each. You can play on with 0 cards. A player who has to pay and <b>can't pay in full</b> gets a <b>kunukku</b>, and everyone goes back to ${VARIANTS.tp.kitty} cards. A bidder who makes their bid removes one of their own kunukku. The game has no end: play as long as you like.</p>`;
 }
 
 function rules56HTML() {
@@ -992,14 +1090,15 @@ function rules56HTML() {
   <h3>Thuruppu</h3>
   <p>The winning bidder places one card face-down. Its suit is the secret trump. They may instead choose no trump, which is announced to everyone at once, so nobody can ask for a thuruppu that round. That card stays locked until the trump is revealed, unless it is their last card. Everyone then gets 4 more cards.</p>
   <p>The bidder cannot play a thuruppu card without revealing it: no leading or discarding one while it is hidden. They may still follow suit when someone else leads that suit. If only thuruppu cards are left, playing one reveals it.</p>
+  <p><b>Every thuruppu on one side:</b> if the bidding team holds every card of the thuruppu suit between them, the round is annulled. At a table this comes out at the end; here it is announced as soon as all the cards are dealt, and the same dealer deals the same round again. No points, kooli or kunukku change. (Thani Pidi: the same when the bidder alone holds them all.)</p>
   <h3>Play</h3>
   <p>Eight pidi (tricks). Follow the led suit if you can. Tap <b>Last pidi</b> to see the previous pidi again. If you can't, discard, or tap <b>Ask for thuruppu</b>: the bidder turns the face-down card up for everyone (<b>Show thuruppu</b>), and you must play a trump if you hold one. A bidder who can't follow taps <b>Show thuruppu</b> directly, and cuts with that card itself. Trumps count only once revealed. The highest trump wins the pidi, otherwise the highest card of the led suit.</p>
   <p>At the end of a round the last pidi stays on screen until you tap <b>See result</b> (online, for a few seconds). Once the result is certain, the round ends early and everyone's remaining cards are shown: when the bidding team can no longer reach its bid, or when it has made the bid and a COT is no longer possible.</p>
   <h3>Scoring</h3>
   <p>If the bidding team takes at least its bid it scores 1 (28–39), 2 (40–47), 3 (48–55) or 4 (56). If it falls short, the other team scores 2 (28–39), 3 (40–47), 4 (48–55) or 5 (56). Thani scores the same as 56. A COT scores 2 if made and 3 to the other team if not.</p>
-  <p>The Scoring setting picks how those game points are used: <b>Kooli &amp; Joker</b> (the default) or <b>First to 12</b>.</p>
+  <p>The Scoring setting picks how those game points are used: <b>Kooli &amp; Kunukku</b> (the default) or <b>First to 12</b>.</p>
   <p><b>First to 12</b>: game points add up and the first team to ${TARGET} wins the match.</p>
-  <p><b>Kooli &amp; Joker</b>: each team starts with 7 <b>kooli</b> cards (the payment cards). After each round the losing team pays the winners as many kooli cards as the game points. A team can play on with no kooli left (14 · 0) and win cards back. Only when a team loses a round and <b>can't pay in full</b> (it owes more cards than it has) does it get a <b>Joker</b> on every member (Jokers add up), and the kooli is shared out 7 and 7 again. The Joker count in the top bar is the team's Jokers right now; each player's own Jokers show on their seat. Kooli cards are in team colours: a team that pays gives back the other team's cards first, so a kooli of 10 shows as 7 of its own colour plus 3 won. To remove Jokers, the team must win the bidding and make the bid (any bid, Thani or a made COT): in the very first round after its latest Joker, every member removes one; after that, only the player who made the winning bid removes one of their own.</p>
+  <p><b>Kooli &amp; Kunukku</b>: each team starts with 7 <b>kooli</b> cards (the payment cards). After each round the losing team pays the winners as many kooli cards as the game points. A team can play on with no kooli left (14 · 0) and win cards back. Only when a team loses a round and <b>can't pay in full</b> (it owes more cards than it has) does it get a <b>kunukku</b> on every member, and the kooli is shared out 7 and 7 again. A kunukku is a makeshift earring: a vellakka (baby coconut) on an eerkkili. The first hangs from one ear, the second from the other, the third is an ola (coconut-leaf) cap, the fourth a second layer on the cap, and from the fifth the number shows on top. The 🥥 count in the top bar is the team's kunukku right now; each player wears their own on their seat. Kooli cards are in team colours: a team that pays gives back the other team's cards first, so a kooli of 10 shows as 7 of its own colour plus 3 won. To remove a kunukku, the team must win the bidding and make the bid (any bid, Thani or a made COT): in the very first round after its latest kunukku, every member removes one; after that, only the player who made the winning bid removes one of their own.</p>
   <p><b>Career score</b> (in the menu and the round summary): every round's game points keep adding up in the background, whichever scoring you play. A new Ace draw starts it again.</p>
 `;
 }
@@ -1061,6 +1160,11 @@ function onAction(act) {
     case 'seeResult': {
       const st = !NET.on && R && nextStep();
       if (st && st.kind === 'decided') { UI.overlay = null; st.run(); update(); }
+      return;
+    }
+    case 'redeal': {
+      const st = !NET.on && R && nextStep();
+      if (st && st.kind === 'annul') { UI.overlay = null; st.run(); update(); }
       return;
     }
     case 'home':                                        // back to the list of games (the match stays saved)
@@ -1155,7 +1259,7 @@ function onCardTap(id) {
 document.addEventListener('click', e => {
   const t = e.target.closest('button, .card');
   if (!t) {
-    if (e.target.id === 'overlay' && UI.overlay && !['home', 'intro', 'round', 'decided', 'lobby'].includes(UI.overlay)) onAction('back');
+    if (e.target.id === 'overlay' && UI.overlay && !['home', 'intro', 'round', 'decided', 'annul', 'lobby'].includes(UI.overlay)) onAction('back');
     return;
   }
   if (t.dataset.act) { onAction(t.dataset.act); return; }
@@ -1228,7 +1332,7 @@ document.addEventListener('submit', e => {
 });
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && UI.overlay && !['home', 'intro', 'round', 'decided', 'lobby'].includes(UI.overlay)) onAction('back');
+  if (e.key === 'Escape' && UI.overlay && !['home', 'intro', 'round', 'decided', 'annul', 'lobby'].includes(UI.overlay)) onAction('back');
 });
 
 // =========================================================================
@@ -1499,12 +1603,17 @@ function onNetMessage(m) {
   const g = m.game;
   g.R.played = new Set();
   useGame(g);                                  // also picks the game's rules
-  if (g.roundNo !== NET.round) { NET.round = g.roundNo; UI.sel = null; UI.bidPick = null; UI.ntAsk = false; UI.cotArm = null; }
+  if ((g.deals || g.roundNo) !== NET.round) { NET.round = g.deals || g.roundNo; UI.knk = null; knkTimers.forEach(clearTimeout); UI.sel = null; UI.bidPick = null; UI.ntAsk = false; UI.cotArm = null; }
   const R = g.R;
-  const passing = ['lobby', 'friends', 'intro', 'decided', 'round', null];
+  const passing = ['lobby', 'friends', 'intro', 'decided', 'annul', 'round', null];
   const over = passing.includes(UI.overlay) || UI.overlay === 'lastpidi';   // the round's end replaces a look back
-  if (R.phase === 'roundEnd') { if (over) UI.overlay = 'round'; }
+  if (R.phase === 'roundEnd') {
+    const key = g.deals || g.roundNo;                   // the kunukku ceremony plays once, then the summary
+    if (NET.knkKey !== key) { NET.knkKey = key; if (startKunukku(R.result)) { if (over) UI.overlay = null; } else if (over) UI.overlay = 'round'; }
+    else if (over && !UI.knk) UI.overlay = 'round';
+  }
   else if (R.busy && R.decided) { if (over) UI.overlay = 'decided'; }
+  else if (R.busy && R.annul) { if (over) UI.overlay = 'annul'; }
   else if (passing.includes(UI.overlay)) UI.overlay = null;
   render();
 }
@@ -1562,7 +1671,7 @@ function lobbyHTML() {
     <p class="muted small">Friends open the link, or tap <b>Play with friends</b> in the app and enter the code.${NET.status !== 'open' ? ' <b>Reconnecting…</b>' : ''}</p>
     <div class="lobby-seats">${m.seats.map(seatRow).join('')}</div>
     <p class="muted small">${v.solo ? 'Each player for themselves, scored with kooli cards.' : draw ? 'Teams are drawn with Aces when the game starts.' : `Teams as seated: seats ${size === 4 ? '1, 3 against 2, 4' : '1, 3, 5 against 2, 4, 6'}. Tap an empty seat to move.`}</p>
-    ${v.solo ? '' : seg('Scoring', 'scoring', [['kitty', 'Kooli &amp; Joker'], ['twelve', 'First to 12']], m.settings.scoring)}
+    ${v.solo ? '' : seg('Scoring', 'scoring', [['kitty', 'Kooli &amp; Kunukku'], ['twelve', 'First to 12']], m.settings.scoring)}
     ${v.solo ? '' : seg('Teams', 'teams', [['draw', 'Ace draw'], ['seats', 'As seated']], m.settings.teams)}
     ${speedSeg(m.settings.speed || 'normal', m.isHost ? 'data-netspeed' : null)}
     ${m.isHost
@@ -1685,7 +1794,8 @@ function roundWaitHTML() {
     // Phone back button: close a panel first; at the table open the menu rather than quitting mid-game.
     App.addListener('backButton', () => {
       if (UI.overlay === 'decided') { onAction('seeResult'); return; }   // online it moves on by itself
-      if (UI.overlay && !['home', 'intro', 'round', 'decided', 'lobby'].includes(UI.overlay)) onAction('back');
+      if (UI.overlay === 'annul') { onAction('redeal'); return; }
+      if (UI.overlay && !['home', 'intro', 'round', 'decided', 'annul', 'lobby'].includes(UI.overlay)) onAction('back');
       else if (G && UI.overlay !== 'intro' && UI.overlay !== 'home') onAction('menu');
       else if (UI.overlay === 'intro' && !NET.on) onAction('home');
       else App.exitApp();
