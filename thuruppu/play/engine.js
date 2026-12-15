@@ -307,7 +307,7 @@ function endSecondRound() {
     R.notTrump = [];
     R.leader = R.bidder; R.phase = 'play'; R.turn = R.bidder;
     log(`Bid locked: ${pn(R.bidder)}, <b>Thani</b>.`);
-    log(`<b>Thani!</b> ${pn(R.bidder)} must win all 8 tricks alone. No thuruppu; ${V.n === 4 ? 'partner sits' : 'partners sit'} out.`);
+    log(`<b>Thani!</b> ${pn(R.bidder)} must win all 8 pidi alone. No thuruppu; ${V.n === 4 ? 'partner sits' : 'partners sit'} out.`);
   } else if (R.raised2) {
     // The new highest bidder chooses the thuruppu afresh; the old face-down card simply goes back into play.
     R.trump = { suit: null, revealed: false, indicator: null, revealedBy: -1 };
@@ -508,7 +508,7 @@ function finishTrick(R) {
   const pts = trickPoints(R.plays);
   R.captured[team(w)] += pts;
   R.tricksWon[w]++;
-  log(`${pn(w)} ${pv(w, 'takes', 'take')} trick ${R.trickNo + 1} <span class="muted">(+${pts} ${tn(team(w))})</span>.`);
+  log(`${pn(w)} ${pv(w, 'takes', 'take')} pidi ${R.trickNo + 1} <span class="muted">(+${pts} ${tn(team(w))})</span>.`);
   R.lastTrick = { plays: R.plays, winner: w, pts };
   (R.pile = R.pile || []).push(...R.plays.map(x => x.card.id));   // gathered in play order for the next deal
   R.plays = []; R.trickNo++; R.busy = false;
@@ -550,8 +550,8 @@ function finishEarly(R, kind, why) {
   const bt = team(R.bidder);
   R.decided = { kind, why: why || null, afterTrick: R.trickNo };
   if (!why) log(kind === 'set'
-    ? `${tn(bt)} can no longer make ${R.high}. Round decided after trick ${R.trickNo}.`
-    : `${tn(bt)} has made ${R.high}. Round decided after trick ${R.trickNo}.`);
+    ? `${tn(bt)} can no longer make ${R.high}. Round decided after pidi ${R.trickNo}.`
+    : `${tn(bt)} has made ${R.high}. Round decided after pidi ${R.trickNo}.`);
   R.busy = true; R.turn = -1;              // nextStep() moves on to the summary after the reveal
   emit('decided');
 }
@@ -603,7 +603,7 @@ function settleSolo(R) {
     G.kitty[x.from] -= paid; G.kitty[x.to] += paid; x.paid = paid;
   }
   r.kitty = { pays, each: k, after: G.kitty.slice() };
-  log(`${r.made ? `${others.map(pn).join(' and ')} each pay ${pn(b)}` : `${pn(b)} ${pv(b, 'pays', 'pay')} ${others.map(pn).join(' and ')}`} ${k === 1 ? '1 kitty card' : `${k} kitty cards`}${r.made ? '' : ' each'} <span class="muted">(${seatList().map(s => `${pn(s)} ${G.kitty[s]}`).join(' · ')})</span>.`);
+  log(`${r.made ? `${others.map(pn).join(' and ')} each pay ${pn(b)}` : `${pn(b)} ${pv(b, 'pays', 'pay')} ${others.map(pn).join(' and ')}`} ${k === 1 ? '1 kooli card' : `${k} kooli cards`}${r.made ? '' : ' each'} <span class="muted">(${seatList().map(s => `${pn(s)} ${G.kitty[s]}`).join(' · ')})</span>.`);
 
   r.jokerOff = [];
   if (r.made && G.joker[b] > 0) {
@@ -615,7 +615,7 @@ function settleSolo(R) {
     short.forEach(s => G.joker[s]++);
     G.kitty = Array(V.n).fill(V.kitty);
     r.jokerTo = 1;                                    // marker: a Joker was given (see jokerSeats)
-    log(`🃏 <b>${short.map(pn).join(' and ')} couldn't pay in full and ${short.length > 1 ? 'get a Joker each' : pv(short[0], 'gets a Joker', 'get a Joker')}!</b> Everyone back to ${V.kitty} kitty cards.`);
+    log(`🃏 <b>${short.map(pn).join(' and ')} couldn't pay in full and ${short.length > 1 ? 'get a Joker each' : pv(short[0], 'gets a Joker', 'get a Joker')}!</b> Everyone back to ${V.kitty} kooli cards.`);
   }
   if (short.length || r.jokerOff.length) emit('flash', { label: short.length ? 'Joker for' : 'Joker removed',
     big: short.length ? `${short.map(pn).join(', ')} 🃏` : '🃏' });
@@ -634,7 +634,7 @@ function settleKitty(R) {
   const paid = Math.min(r.gain, G.kitty[loser]);
   G.kitty[loser] -= paid; G.kitty[r.to] += paid;
   r.kitty = { paid, from: loser, after: G.kitty.slice() };
-  log(`${tn(loser)} ${paid === 1 ? 'pays 1 kitty card' : `pays ${paid} kitty cards`} <span class="muted">(${tsy(0)} ${G.kitty[0]} · ${tsy(1)} ${G.kitty[1]})</span>.`);
+  log(`${tn(loser)} ${paid === 1 ? 'pays 1 kooli card' : `pays ${paid} kooli cards`} <span class="muted">(${tsy(0)} ${G.kitty[0]} · ${tsy(1)} ${G.kitty[1]})</span>.`);
 
   // 1. Removing Jokers: the bidding team won the bidding and made it.
   const seatsOf = t => seatList().filter(s => team(s) === t);
@@ -657,7 +657,7 @@ function settleKitty(R) {
     G.jokerFresh[loser] = true;
     G.kitty = [7, 7];
     r.jokerTo = loser;
-    log(`🃏 <b>${tn(loser)} couldn't pay in full and ${tv(loser, 'gets', 'get')} a Joker!</b> Kitty shared out 7 and 7 again.`);
+    log(`🃏 <b>${tn(loser)} couldn't pay in full and ${tv(loser, 'gets', 'get')} a Joker!</b> Kooli shared out 7 and 7 again.`);
   }
   if (r.jokerTo != null || r.jokerOff.length) emit('flash', { label: r.jokerTo != null ? 'Joker for' : 'Joker removed',
     big: r.jokerTo != null ? `${tsy(r.jokerTo)} 🃏` : '🃏' });
@@ -860,12 +860,251 @@ function partnerRescue(p, best) {
   return 1 - miss;
 }
 
+// ---------- Bot levels ----------
+// Standard: the original bots (above and in aiWantsReveal / aiPickCard). Skilled and Expert share one set of
+// card-play rules below and differ only in how sharp they are: `noise` blurs every judgement (a person's mood,
+// a misread table), `slip` is the chance a decision is made the old Standard way.
+// Like Standard, they use only what a player at the table can see.
+const LEVELS = {
+  standard: null,
+  skilled: { noise: 1.6, slip: 0.25 },
+  expert: { noise: 0.5, slip: 0.03 },
+};
+/** The level the phone's Bots setting asks for (offline play). The game server leaves it at Standard. */
+let tableLevel = 'standard';
+function setBotLevel(l) { tableLevel = LEVELS[l] ? l : 'standard'; }
+/** The level of seat p: G.levels (one per seat, for tests), else G.level, else the phone's setting. */
+function botLevel(p) {
+  const l = G && (G.levels ? G.levels[p] : G.level || tableLevel);
+  return LEVELS[l] ? l : 'standard';
+}
+/** The sharper rules for seat p this time, or null to play it the Standard way. */
+function sharpFor(p) {
+  const R = G.R, lv = LEVELS[botLevel(p)];
+  if (!lv || R.thani || R.cot || Math.random() < lv.slip) return null;
+  return lv;
+}
+const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.4;   // roughly −2…2, mostly near 0
+
+// The weights behind the Skilled/Expert judgement, tuned with tests/bot-duel.js. Values are in 56-sized
+// points (28 and Thani Pidi points count double).
+const TUNE = {
+  round: 30,     // what winning the round (making or setting the bid) is worth
+  raw: 0.5,      // what a point is worth by itself, besides its part in the round
+  share: 0.5,    // the share of the points still out that a side expects to take
+  sigma: 1.3,    // how uncertain that is (× √ points still out)
+  lead: 0.5,     // taking the lead
+  future: 1.5,   // what winning a later pidi with a kept card is worth, besides the card's own points
+  feed: 0.8,     // points a partner after me adds to a pidi we're winning
+  margin: 0.3,   // asking must beat the best throw by this much
+  reveal: 1,     // scales the cost of showing the thuruppu
+};
+const sCurve = z => 1 / (1 + Math.exp(-1.702 * z));   // close to the normal curve
+/**
+ * Where the round stands for p's side: the points it still needs (bidder's side: the bid; the others: enough
+ * to set it), the points not yet won by anyone, and what one more point is worth right now: a lot when the
+ * round is close, little when it is already safe or already lost.
+ */
+function standing(p) {
+  const R = G.R, bt = team(R.bidder), ours = team(p) === bt;
+  const bidNeed = R.high - R.captured[bt];
+  const setNeed = V.total - R.high + 1 - R.captured[1 - bt];
+  const left = V.total - R.captured[0] - R.captured[1];
+  const st = { scale: 56 / V.total, myNeed: ours ? bidNeed : setNeed, left };
+  const P = chanceToMake(st, 0, left);
+  st.perPoint = TUNE.raw + TUNE.round * 1.702 * P * (1 - P) / (TUNE.sigma * Math.sqrt(Math.max(1, left))) / st.scale;
+  return st;
+}
+/** Chance p's side makes its target after taking `got` more points, with `out` points still to be won. */
+function chanceToMake(st, got, out) {
+  const need = st.myNeed - got;
+  if (need <= 0) return 1;
+  if (need > out) return 0;
+  return sCurve((TUNE.share * out - need) / (TUNE.sigma * Math.sqrt(Math.max(1, out))));
+}
+
+/** How many thuruppu the bidder probably holds: more for a bigger bid; they can't throw them away while hidden. */
+function bidderTrumps() {
+  const R = G.R, left = R.hands[R.bidder].length;
+  const base = (R.high >= V.r2 ? 5 : 4) * (V.n === 6 ? 1 : 0.8);
+  return Math.min(left, R.trump.revealed ? base * left / 8 + 0.5 : base);
+}
+/**
+ * Chance q holds one of the k unseen thuruppu (suit s, `unseenS` of them out) that p is worried about.
+ * The bidder holds far more than their share, so they are the likeliest to have it and the others less likely.
+ */
+function pTrumpHigher(q, s, k, p, unseenS) {
+  if (k <= 0 || isVoidKnown(q, s)) return 0;
+  const R = G.R;
+  if (R.bidder === p || R.bidder < 0 || unseenS <= 0) return pHolds(q, k, s, p);
+  const est = Math.min(bidderTrumps(), unseenS);
+  if (q === R.bidder) return 1 - Math.pow(1 - k / unseenS, est);
+  let N = 0;
+  for (let x = 0; x < V.n; x++)
+    if (x !== p && x !== R.bidder && !sitsOut(x) && !isVoidKnown(x, s)) N += R.hands[x].length;
+  const n = R.hands[q].length;
+  if (!N || !n) return 0;
+  return 1 - Math.pow(1 - Math.min(1, n / N), k * (1 - est / unseenS));
+}
+/** Like beatProb, but knows the bidder is long in thuruppu and cuts more readily the bigger the bid. */
+function beatProbX(q, best, p, unseen) {
+  const R = G.R, led = R.plays[0].card.suit, ts = R.trump.suit;
+  const tsOut = () => unseen.filter(c => c.suit === ts).length;
+  if (best.trumpPlay) {
+    const higher = unseen.filter(c => c.suit === ts && POWER[c.rank] > POWER[best.card.rank]).length;
+    return (led === ts ? 1 : pVoid(q, led, p, unseen)) * pTrumpHigher(q, ts, higher, p, tsOut());
+  }
+  const higher = unseen.filter(c => c.suit === led && POWER[c.rank] > POWER[best.card.rank]).length;
+  const pHigh = pHolds(q, higher, led, p);
+  const pv = pVoid(q, led, p, unseen);
+  let pCut = 0;
+  if (R.trump.revealed) {
+    if (ts !== 'NT' && ts !== led) pCut = 0.9 * pTrumpHigher(q, ts, tsOut(), p, tsOut());
+  } else if (p === R.bidder) {
+    if (ts !== 'NT' && ts !== led) pCut = 0.6 * pHolds(q, tsOut(), ts, p);
+  } else {
+    const cand = SUITS.filter(s => s !== led && !(R.notTrump || []).includes(s));
+    if (cand.length) pCut = q === R.bidder ? 0.7 * (R.high >= V.r2 ? 0.95 : 0.8) : 0.5 * 0.55;
+  }
+  return Math.min(1, pHigh + pv * pCut);
+}
+function holdX(best, p) {
+  const unseen = unseenCards(p);
+  let h = 1;
+  for (const q of playersAfter(p)) if (team(q) !== team(best.p)) h *= 1 - beatProbX(q, best, p, unseen);
+  return h;
+}
+function rescueX(p, best) {
+  const unseen = unseenCards(p);
+  let miss = 1;
+  for (const q of playersAfter(p)) if (team(q) === team(p)) miss *= 1 - beatProbX(q, best, p, unseen);
+  return 1 - miss;
+}
+
+/**
+ * What holding card c is worth for the rest of the round: the chance it wins a pidi of its own later,
+ * against the chance its points end up with the other side. A 10 under an unseen J and 9, or a Jack in a
+ * suit that will soon be cut, is worth little kept, so it is better cashed into a safe pidi now.
+ * `ts` is the thuruppu as p sees it (null: unknown or none).
+ */
+function keepValue(p, c, ts, st) {
+  const R = G.R, hi = unseenHigher(c, p), pts = POINTS[c.rank] * st.scale;
+  let fw;
+  if (ts && c.suit === ts) fw = hi === 0 ? 0.9 : Math.max(0.25, 0.75 - 0.15 * hi);
+  else {
+    fw = hi === 0 ? 0.8 : hi === 1 ? 0.4 : hi === 2 ? 0.2 : 0.06;
+    const noTrump = R.trump.revealed && (R.trump.suit === 'NT' || unseenOfSuit(R.trump.suit, p) === 0);
+    if (!noTrump) {
+      const unseen = unseenCards(p), avail = R.trump.revealed ? 0.85 : 0.6;
+      let safe = 1;
+      for (let q = 0; q < V.n; q++)
+        if (team(q) !== team(p) && !sitsOut(q) && R.hands[q].length) safe *= 1 - pVoid(q, c.suit, p, unseen) * avail;
+      fw *= safe;
+    }
+    // Thuruppu hidden and unknown to me: any card might be one, so a high card might be worth more than it looks.
+    if (!ts && !R.trump.revealed && hi <= 1 && POINTS[c.rank] >= 2) {
+      const cand = SUITS.filter(s => !(R.notTrump || []).includes(s));
+      if (cand.includes(c.suit)) { const pt = 1 / cand.length; fw = pt * 0.8 + (1 - pt) * fw; }
+    }
+  }
+  return fw * (pts + TUNE.future) - (1 - fw) * pts * 0.5;
+}
+
+/** p's view of the current pidi: what's on the table and who still plays. */
+function pidiView(p) {
+  const R = G.R, after = playersAfter(p);
+  const partnersAfter = after.filter(q => team(q) === team(p)).length;
+  return { pts: trickPoints(R.plays), partnersAfter, oppsAfter: after.length - partnersAfter };
+}
+/** The value of a pidi we take with chance pWin, holding x points before anyone after us adds theirs. */
+function pidiEV(pWin, x, pv, st) {
+  const win = x + TUNE.feed * pv.partnersAfter + 0.3 * pv.oppsAfter;
+  const lose = x + 0.5 * pv.oppsAfter + 0.2 * pv.partnersAfter;
+  const uWin = TUNE.round * chanceToMake(st, win, st.left - win) + TUNE.raw * st.scale * win + TUNE.lead;
+  const uLose = TUNE.round * chanceToMake(st, 0, st.left - lose) - TUNE.raw * st.scale * lose - TUNE.lead;
+  return pWin * uWin + (1 - pWin) * uLose;
+}
+/** Playing c now: the pidi's value, less what c would have been worth kept. */
+function cardEV(p, c, st, pv) {
+  const R = G.R, me = asPlay(p, c);
+  const sim = [...R.plays, me], w = sim[winnerIndex(sim)];
+  const pWin = w.p === p ? holdX(me, p) : team(w.p) === team(p) ? holdX(w, p) : rescueX(p, w);
+  return pidiEV(pWin, pv.pts + POINTS[c.rank], pv, st) - st.perPoint * keepValue(p, c, knownTrump(p), st);
+}
+
+function pickCardX(p, cards, lv) {
+  const st = standing(p), pv = pidiView(p);
+  let best = null, bestEV = -Infinity;
+  for (const c of cards) {
+    const ev = cardEV(p, c, st, pv) + gauss() * lv.noise * 0.5;
+    if (ev > bestEV) { bestEV = ev; best = c; }
+  }
+  return best;
+}
+
+/** If the thuruppu were suit s and p cut with c, the chance nobody after p over-cuts. */
+function cutHold(p, c, s) {
+  const R = G.R, led = R.plays[0].card.suit, unseen = unseenCards(p);
+  const outS = unseen.filter(x => x.suit === s);
+  const k = outS.filter(x => POWER[x.rank] > POWER[c.rank]).length;
+  let h = 1;
+  for (const q of playersAfter(p)) {
+    if (team(q) === team(p)) continue;
+    h *= 1 - 0.95 * pVoid(q, led, p, unseen) * pTrumpHigher(q, s, k, p, outS.length);
+  }
+  return h;
+}
+/** What showing the thuruppu now gives away: a lot early against a big bid, little near the end. */
+function revealCost(p) {
+  const R = G.R, early = Math.max(0, (6 - R.trickNo) / 6);
+  if (p === R.bidder) return TUNE.reveal * (0.3 + 1.0 * early);
+  if (team(p) === team(R.bidder)) return TUNE.reveal * 0.2;
+  return TUNE.reveal * (0.3 + (R.high >= V.r2 ? 1.8 : 1.0) * early);
+}
+/**
+ * Ask for the thuruppu, or throw a card? Compares the best throw with the cut, where the cut is judged for
+ * every suit the thuruppu could still be: my best card there, who after me could over-cut it, and how long
+ * in thuruppu the bidder probably is.
+ */
+function wantsRevealX(p, cards, lv) {
+  const R = G.R, st = standing(p), pv = pidiView(p), led = R.plays[0].card.suit;
+  const throwEV = cards.length ? Math.max(...cards.map(c => cardEV(p, c, st, pv))) : -Infinity;
+  const cutEV = s => {
+    const mine = R.hands[p].filter(c => c.suit === s);
+    if (p === R.bidder) {
+      const lifted = R.hands[p].find(c => c.id === R.trump.indicator);
+      return lifted ? [lifted] : [];
+    }
+    return mine;
+  };
+  const evFor = (s, opts) => Math.max(...opts.map(c =>
+    pidiEV(cutHold(p, c, s), pv.pts + POINTS[c.rank], pv, st) - st.perPoint * keepValue(p, c, s, st)));
+  let askEV;
+  if (p === R.bidder) {
+    if (R.trump.suit === 'NT') return false;
+    const opts = cutEV(R.trump.suit);
+    if (!opts.length) return false;
+    askEV = evFor(R.trump.suit, opts);
+  } else {
+    const cand = SUITS.filter(s => !(R.notTrump || []).includes(s));
+    if (!cand.length) return false;
+    // A suit I hold none of (or the led suit): after asking I'd just throw a card anyway.
+    askEV = cand.reduce((sum, s) => {
+      const opts = s === led ? [] : cutEV(s);
+      return sum + (opts.length ? evFor(s, opts) : throwEV);
+    }, 0) / cand.length;
+  }
+  if (!cards.length) return true;
+  return askEV - revealCost(p) + gauss() * lv.noise * 0.6 > throwEV + TUNE.margin;
+}
+
 function botPlay(p) {
   const R = G.R;
   if (R.phase !== 'play' || R.turn !== p || R.busy || R.ask != null) return;
   if (canCallCot(p) && aiWantsCot(p)) callCot(p);
   const L = legal(p);
-  if (L.canReveal && (L.cards.length === 0 || aiWantsReveal(p))) {
+  const lv = L.canReveal && L.cards.length ? sharpFor(p) : null;
+  if (L.canReveal && (L.cards.length === 0 || (lv ? wantsRevealX(p, L.cards, lv) : aiWantsReveal(p)))) {
     reveal(p);
     R.botReveal = p;                       // a short pause so the table sees the thuruppu, then nextStep() plays
     return;
@@ -1006,6 +1245,11 @@ function aiPickCard(p, cards) {
   const lowPow = (a, b) => POWER[a.rank] - POWER[b.rank];
 
   if (R.plays.length === 0) return aiLead(p, cards, kt, isT);
+  const lv = sharpFor(p);
+  // Skilled/Expert: cutting after my own ask, and playing to a partner who is winning, are judged with the
+  // sharper rules. Taking a pidi off an opponent stays the Standard way: in tests it did as well as anything sharper.
+  if (lv && ((R.mustPlayTrump && R.trump.revealedBy === p) || team(R.plays[winnerIndex(R.plays)].p) === team(p)))
+    return pickCardX(p, cards, lv);
 
   const plays = R.plays;
   const wPlay = plays[winnerIndex(plays)];
@@ -1146,6 +1390,6 @@ if (typeof module !== 'undefined' && module.exports) {
     Engine, useGame, game: () => G, newMatch, nextRound, nextStep, makeDraw, isBot,
     doBid, setTrump, reveal, showTrump, playCard, callCot, legal, legalBids, canCallCot, cotHint,
     matchOver, isKitty, serialize, deserialize, team, cards: () => CARDS, THANI, TARGET, VARIANTS, setVariant, variant: () => V, REACTIONS, NAME_POOL, pickNames,
-    viewFor, rotTokens, rotSeat, rotTeam, aiBid, aiTrump, aiPickCard, isBidding,
+    viewFor, rotTokens, rotSeat, rotTeam, aiBid, aiTrump, aiPickCard, isBidding, LEVELS, botLevel, setBotLevel, TUNE,
   };
 }
