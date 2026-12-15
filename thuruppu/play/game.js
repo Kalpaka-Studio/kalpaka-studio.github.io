@@ -78,7 +78,7 @@ applyTeams();
 // The one version for the web link and the Android/iOS app (shown in the menu).
 // android/app/build.gradle reads `name` and `build` from this line, so keep its shape.
 // Bump `build` on every publish; bump `name` for each release (1.0.2 -> 1.0.3 for fixes, 1.1.0 for features).
-const APP_VERSION = { name: '1.10.1', build: 29, date: '15 Dec 2026', note: 'Kunukku: the Joker is now a vellakka earring, with a ceremony; a round is annulled when one side holds every thuruppu; How to play explains the Malayalam words' };
+const APP_VERSION = { name: '1.10.2', build: 30, date: '15 Dec 2026', note: 'Kunukku: the Joker is now a vellakka earring, with a ceremony; a round is annulled when one side holds every thuruppu; How to play explains the Malayalam words' };
 // How long each automatic step waits (ms). The online server has its own matching times (TRICK_MS, SPEED_X).
 // The end of a round has no timer offline: the cards stay until you tap "See result".
 const SPEEDS = {
@@ -1053,9 +1053,7 @@ function wordsHTML() {
     ['Thuruppu', 'the trump suit, and any card of it'],
     ['Pidi', 'a trick: the cards played in one turn around the table, won by the best card (literally “a catch”)'],
     ['Kooli', 'the payment cards each side starts with; the loser of a round pays the winner (literally “wages”)'],
-    ['Kunukku', 'an earring: the penalty for a side that loses a round and can’t pay its kooli in full'],
-    ['Vellakka', 'a tender baby coconut, hung on an <b>eerkkili</b> (a splinter of coconut leaf) to make the kunukku'],
-    ['Ola', 'a coconut leaf; the cap worn from the third kunukku is woven from it'],
+    ['Kunukku', 'an earring, a baby coconut on a coconut-leaf splinter, worn as the penalty by a side that can’t pay its kooli in full'],
     ['Thani', 'alone: a call to play all 8 pidi by yourself, and <b>Thani Pidi</b>, the game where each plays for themselves'],
   ];
   return `<details class="words"><summary>Words used in the game</summary>
