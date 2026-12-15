@@ -148,12 +148,40 @@ button { font: inherit; color: inherit; }
 .kit-stack i { width: 5px; height: 8px; border-radius: 1.5px; }
 .kit-stack i.k0 { background: var(--teamA); }
 .kit-stack i.k1 { background: var(--teamB); }
-.jk-tally { font-size: 11px; font-weight: 700; color: var(--muted); }
-.seat .av .joker {
-  position: absolute; left: -10px; top: -8px; z-index: 2;
-  background: #7b2cbf; color: #fff; border: 2px solid #f0c868; border-radius: 10px;
-  font: 800 13px/1 var(--body); padding: 3px 5px; white-space: nowrap; box-shadow: 0 2px 6px var(--shadow);
+.jk-tally { font-size: 11px; font-weight: 700; color: var(--muted); display: inline-flex; align-items: center; gap: 1px; }
+.jk-ic { display: inline-block; width: 8px; height: 14px; }
+.jk-ic svg { display: block; width: 100%; height: 100%; }
+.jk-ic.big { width: 14px; height: 24px; vertical-align: -3px; margin-right: 2px; }
+/* Kunukku: vellakka earrings, then an ola cap (two layers), then the count on top */
+.knk { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.knk i, .knk b { position: absolute; display: block; }
+.knk svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .55)); }
+.knk-ear { top: 6%; width: 12px; height: 21px; transform-origin: 50% 0; animation: swing 2.6s ease-in-out infinite; }
+.knk-ear.l { left: -9px; }
+.knk-ear.r { right: -9px; animation-delay: -1.3s; }
+@keyframes swing { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+.knk-cap { left: 50%; width: 44px; height: 22px; margin-left: -22px; }
+.knk-cap.c1 { top: -14px; z-index: 2; }
+.knk-cap.c2 { top: -20px; z-index: 1; }
+.knk-num { left: 50%; top: -36px; z-index: 3; transform: translateX(-50%); min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+  background: #5a8f29; color: #fff; border: 1.5px solid #e4f5c4; font: 800 11px/15px var(--body); text-align: center; }
+.knk .fresh svg, .knk b.fresh { animation: knkIn .8s cubic-bezier(.3, 1.5, .5, 1) both; }
+.knk .falling svg, .knk b.falling { animation: knkOut .7s ease-in both; }
+@keyframes knkIn { from { transform: translateY(-46px) scale(2.2); opacity: 0; } 60% { opacity: 1; } }
+@keyframes knkOut { to { transform: translateY(34px) rotate(40deg); opacity: 0; } }
+.seat.p0 .av .knk-ear { top: 4px; }
+.seat.p0 .av .knk-cap.c1 { top: -16px; }
+.seat.knk-now .av { box-shadow: 0 0 0 3px #8cc63f, 0 0 22px rgba(140, 198, 63, .85); }
+.knk-banner {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 46; width: min(240px, 64%);
+  background: var(--surface); border: 2px solid #8cc63f; border-radius: 16px; padding: 12px 14px; text-align: center;
+  box-shadow: 0 12px 34px var(--shadow); animation: pop .35s ease-out; pointer-events: none;
 }
+.knk-banner b { display: block; font: 800 24px/1.1 var(--display); color: #a5d65a; }
+.knk-banner.off b { color: var(--brass); }
+.knk-banner > span { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); }
+.light .knk-banner b { color: #4f7f22; }
+@media (prefers-reduced-motion: reduce) { .knk-ear, .knk .fresh svg, .knk .falling svg, .knk b.fresh, .knk b.falling { animation: none; } }
 /* Ace draw */
 .draw-list { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
 .draw-row { display: flex; align-items: center; gap: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; min-height: 40px; }
@@ -398,7 +426,6 @@ button { font: inherit; color: inherit; }
 .seat.p0 .av { max-width: 150px; display: flex; align-items: center; gap: 5px; line-height: 24px; white-space: nowrap; }
 .seat.p0 .av .nm0 { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 /* Your own Joker sits inside your name pill (outside it would be clipped or covered). */
-.seat.p0 .av .joker { position: static; flex: none; font-size: 11.5px; padding: 2px 5px; border-width: 1.5px; box-shadow: none; }
 .career { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
 .career-h { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
 .career-row { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }

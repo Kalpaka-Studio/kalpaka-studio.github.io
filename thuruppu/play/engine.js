@@ -158,6 +158,7 @@ function makeDraw(game) {
 
 function startRound() {
   G.roundNo++;
+  G.deals = (G.deals || 0) + 1;          // every deal, a redeal of an annulled round too
   const n = V.n;
   const R = {
     deck: null, pile: [],
@@ -315,9 +316,40 @@ function endSecondRound() {
     R.phase = 'trump'; R.turn = R.bidder;
     log(`Bid locked: ${pn(R.bidder)} at <b>${R.high}</b>; new thuruppu.`);
   } else {
-    R.phase = 'play'; R.turn = R.leader;
-    log(`Bid locked: ${pn(R.bidder)} at <b>${R.high}</b>. ${pn(R.leader)} ${pv(R.leader, 'leads', 'lead')}.`);
+    log(`Bid locked: ${pn(R.bidder)} at <b>${R.high}</b>.`);
+    beginPlay();
   }
+}
+
+/**
+ * The thuruppu is final and all 8 cards are out: play starts, unless the bidding side (Thani Pidi: the bidder
+ * alone) holds every card of the thuruppu suit. Then nobody can ever cut against them and the round is annulled:
+ * at a real table that comes out at the end, here it is announced at once and the same dealer deals the same
+ * round again (redeal). No points, kooli or Jokers change.
+ */
+function beginPlay() {
+  const R = G.R, ts = R.trump.suit;
+  R.phase = 'play'; R.turn = R.leader;
+  if (ts && ts !== 'NT' && !R.thani) {
+    const side = seatList().filter(s => V.solo ? s === R.bidder : team(s) === team(R.bidder));
+    const split = side.map(p => ({ p, n: R.hands[p].filter(c => c.suit === ts).length }));
+    if (split.reduce((t, x) => t + x.n, 0) === CARDS.filter(c => c.suit === ts).length) {
+      R.annul = { suit: ts, split: split.filter(x => x.n > 0) };
+      R.trump.revealed = true; R.trump.revealedBy = R.bidder;
+      R.busy = true; R.turn = -1;                     // nextStep() redeals after the announcement
+      log(`${V.solo ? `${pn(R.bidder)} ${pv(R.bidder, 'holds', 'hold')}` : `${tn(team(R.bidder))} ${tv(team(R.bidder), 'holds', 'hold')}`} every thuruppu (${suitHTML(ts)}): round ${G.roundNo} is annulled and ${pn(G.dealer)} ${pv(G.dealer, 'deals', 'deal')} again.`);
+      emit('annul');
+      return;
+    }
+  }
+  log(`${pn(R.leader)} ${pv(R.leader, 'leads', 'lead')}.`);
+}
+/** After an annulled round: the same dealer shuffles the whole pack and deals the same round again. */
+function redeal() {
+  const R = G.R;
+  if (!R || !R.annul) return;
+  G.roundNo--; G.pile = null;
+  startRound();
 }
 
 // ---------- Trump selection ----------
@@ -335,15 +367,13 @@ function setTrump(p, choice) {
     R.trump.suit = c.suit; R.trump.indicator = c.id;
     log(`${pn(p)} secretly ${pv(p, 'sets', 'set')} the thuruppu.`);
   }
-  if (R.round2Done) {
-    R.phase = 'play'; R.turn = R.leader;
-    log(`${pn(R.leader)} ${pv(R.leader, 'leads', 'lead')}.`);
-  } else {
+  if (R.round2Done) beginPlay();
+  else {
     dealCards(4);
     log('Four more cards each.');
     if (!V.thani && R.high === topBid()) {   // nobody can go higher: straight to play
-      R.round2Done = true; R.phase = 'play'; R.turn = R.leader;
-      log(`${pn(R.leader)} ${pv(R.leader, 'leads', 'lead')}.`);
+      R.round2Done = true;
+      beginPlay();
     } else startSecondRound();           // always in 56 and 28: even at the top bid, someone may call Thani
   }
 }
@@ -608,17 +638,15 @@ function settleSolo(R) {
   r.jokerOff = [];
   if (r.made && G.joker[b] > 0) {
     G.joker[b]--; r.jokerOff = [b];
-    log(`🃏 ${pn(b)} ${pv(b, 'removes', 'remove')} a Joker.`);
+    log(`🥥 ${pn(b)} ${pv(b, 'removes', 'remove')} a kunukku.`);
   }
   r.jokerTo = null; r.jokerSeats = short;
   if (short.length) {
     short.forEach(s => G.joker[s]++);
     G.kitty = Array(V.n).fill(V.kitty);
     r.jokerTo = 1;                                    // marker: a Joker was given (see jokerSeats)
-    log(`🃏 <b>${short.map(pn).join(' and ')} couldn't pay in full and ${short.length > 1 ? 'get a Joker each' : pv(short[0], 'gets a Joker', 'get a Joker')}!</b> Everyone back to ${V.kitty} kooli cards.`);
+    log(`🥥 <b>${short.map(pn).join(' and ')} couldn't pay in full and ${short.length > 1 ? 'get a kunukku each' : pv(short[0], 'gets a kunukku', 'get a kunukku')}!</b> Everyone back to ${V.kitty} kooli cards.`);
   }
-  if (short.length || r.jokerOff.length) emit('flash', { label: short.length ? 'Joker for' : 'Joker removed',
-    big: short.length ? `${short.map(pn).join(', ')} 🃏` : '🃏' });
 }
 
 // ---------- Kitty & Joker scoring ----------
@@ -643,9 +671,9 @@ function settleKitty(R) {
     const off = G.jokerFresh[bt] ? seatsOf(bt).filter(s => G.joker[s] > 0) : (G.joker[R.bidder] > 0 ? [R.bidder] : []);
     off.forEach(s => G.joker[s]--);
     r.jokerOff = off;
-    if (off.length > 1) log(`🃏 ${tn(bt)} made it straight away: everyone removes a Joker.`);
-    else if (off.length === 1) log(`🃏 ${pn(off[0])} ${pv(off[0], 'removes', 'remove')} a Joker.`);
-    else log(`🃏 ${pn(R.bidder)} ${pv(R.bidder, 'has', 'have')} no Joker to remove.`);
+    if (off.length > 1) log(`🥥 ${tn(bt)} made it straight away: everyone removes a kunukku.`);
+    else if (off.length === 1) log(`🥥 ${pn(off[0])} ${pv(off[0], 'removes', 'remove')} a kunukku.`);
+    else log(`🥥 ${pn(R.bidder)} ${pv(R.bidder, 'has', 'have')} no kunukku to remove.`);
   }
   G.jokerFresh = [false, false];                     // the "first round after" chance is used up either way
 
@@ -657,10 +685,8 @@ function settleKitty(R) {
     G.jokerFresh[loser] = true;
     G.kitty = [7, 7];
     r.jokerTo = loser;
-    log(`🃏 <b>${tn(loser)} couldn't pay in full and ${tv(loser, 'gets', 'get')} a Joker!</b> Kooli shared out 7 and 7 again.`);
+    log(`🥥 <b>${tn(loser)} couldn't pay in full and ${tv(loser, 'gets', 'get')} a kunukku!</b> Kooli shared out 7 and 7 again.`);
   }
-  if (r.jokerTo != null || r.jokerOff.length) emit('flash', { label: r.jokerTo != null ? 'Joker for' : 'Joker removed',
-    big: r.jokerTo != null ? `${tsy(r.jokerTo)} 🃏` : '🃏' });
 }
 
 const matchOver = () => !isKitty() && (G.score[0] >= TARGET || G.score[1] >= TARGET);
@@ -1114,13 +1140,15 @@ function botPlay(p) {
 
 /**
  * What happens next without anyone tapping, or null when it's a human's move.
- * kind: 'trick' (collect the full trick), 'decided' (end of the early-finish reveal), 'botCard' (a bot
+ * kind: 'trick' (collect the full trick), 'decided' (end of the early-finish reveal), 'annul' (redeal after an
+ * annulled round), 'botCard' (a bot
  * plays after revealing), 'botTrump' (a bot picks the thuruppu), 'bot' (a bot bids or plays).
  * The host waits as long as it likes for each kind, then calls run().
  */
 function nextStep() {
   const R = G && G.R;
   if (!R || R.phase === 'roundEnd') return null;
+  if (R.busy && R.annul) return { kind: 'annul', run: () => { if (G.R === R) redeal(); } };
   if (R.busy && R.decided && R.phase === 'play')
     return { kind: 'decided', run: () => { if (G.R === R && R.busy) { R.busy = false; endRound(); } } };
   if (R.busy) return { kind: 'trick', run: () => finishTrick(R) };
@@ -1350,7 +1378,7 @@ function viewFor(me) {
   const knowsTrump = R.trump.revealed || me === R.bidder || R.phase === 'roundEnd';
   const res = R.result;
   return {
-    game: G.game, score: teamArr(G.score), dealer: rs(G.dealer), roundNo: G.roundNo, mode: G.mode,
+    game: G.game, score: teamArr(G.score), dealer: rs(G.dealer), roundNo: G.roundNo, deals: G.deals, mode: G.mode,
     log: G.log.map(l => rotTokens(l, me)), bots: seatArr(G.bots || DEFAULT_BOTS),
     kitty: kittyArr(G.kitty), joker: seatArr(G.joker), jokerFresh: teamArr(G.jokerFresh),
     R: {
@@ -1365,6 +1393,7 @@ function viewFor(me) {
       ask: rs(R.ask), mustPlayTrump: R.mustPlayTrump, voids: seatArr(R.voids), notTrump: R.notTrump,
       lastTrick: R.lastTrick && { plays: plays(R.lastTrick.plays), winner: rs(R.lastTrick.winner), pts: R.lastTrick.pts },
       thani: R.thani, cot: R.cot && { by: rs(R.cot.by), trick: R.cot.trick }, decided: R.decided,
+      annul: R.annul && { suit: R.annul.suit, split: R.annul.split.map(x => ({ p: rs(x.p), n: x.n })) },
       round2Done: R.round2Done, raised2: R.raised2, shuffle: R.shuffle, botReveal: rs(R.botReveal), played: new Set(),
       result: res && Object.assign({}, res, {
         to: rt(res.to), bt: rt(res.bt), cot: res.cot && { by: rs(res.cot.by), trick: res.cot.trick },
