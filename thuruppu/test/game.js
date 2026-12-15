@@ -78,7 +78,7 @@ applyTeams();
 // The one version for the web link and the Android/iOS app (shown in the menu).
 // android/app/build.gradle reads `name` and `build` from this line, so keep its shape.
 // Bump `build` on every publish; bump `name` for each release (1.0.2 -> 1.0.3 for fixes, 1.1.0 for features).
-const APP_VERSION = { name: '1.8.0', build: 24, date: '13 Dec 2026', note: 'Ask and show the thuruppu; your turn glows; cards flash as played; Thani confirm' };
+const APP_VERSION = { name: '1.9.0', build: 26, date: '14 Dec 2026', note: 'Bots: Standard, Skilled or Expert (offline); trick is now pidi, kitty is now kooli' };
 // How long each automatic step waits (ms). The online server has its own matching times (TRICK_MS, SPEED_X).
 // The end of a round has no timer offline: the cards stay until you tap "See result".
 const SPEEDS = {
@@ -105,6 +105,13 @@ let showPoints = true;
 try { showPoints = localStorage.getItem(POINTS_KEY) !== 'off'; } catch (e) { /* storage blocked */ }
 function applyPoints() { try { document.documentElement.classList.toggle('no-points', !showPoints); } catch (e) { /* no DOM */ } }
 applyPoints();
+// How well the bots play offline: Standard (the default), Skilled or Expert. Each phone's own choice;
+// online tables keep Standard.
+const LEVEL_KEY = 'thuruppu56.botlevel';
+const LEVEL_LABEL = { standard: 'Standard', skilled: 'Skilled', expert: 'Expert' };
+let botLevelSetting = 'standard';
+try { const l = localStorage.getItem(LEVEL_KEY); if (LEVEL_LABEL[l]) botLevelSetting = l; } catch (e) { /* storage blocked */ }
+setBotLevel(botLevelSetting);
 // Dark (the card room at night, the default) or light (cream, for bright places): each phone's own choice.
 const LOOK_KEY = 'thuruppu56.look';
 let look = 'dark';
@@ -363,7 +370,7 @@ function renderTop() {
     const tally = t => held(t) ? `<span class="jk-tally" title="Team Jokers now">🃏${held(t) > 1 ? held(t) : ''}</span>` : '';
     $('#match').innerHTML = `
       <div class="ms kit t0"><span class="ms-label" title="${TEAM_NAME[0]} (your team)">${TEAM_SYM[0]}</span><b>${G.kitty[0]}</b>${tally(0)}${stack(0)}</div>
-      <span class="ms-to">kitty</span>
+      <span class="ms-to">kooli</span>
       <div class="ms kit t1">${tally(1)}<b>${G.kitty[1]}</b><span class="ms-label" title="${TEAM_NAME[1]}">${TEAM_SYM[1]}</span>${stack(1)}</div>`;
   } else
   $('#match').innerHTML = `
@@ -382,7 +389,7 @@ function renderTop() {
   $('#strip').innerHTML = `
     <div class="chip"><label>Bid</label><span>${bid}</span></div>
     <div class="chip"><label>Thuruppu</label><span>${trump}</span></div>
-    <div class="chip"><label>Trick</label><span>${trickNo}/8 · <b>${trickPoints(R.plays)}</b>pt</span></div>
+    <div class="chip"><label>Pidi</label><span>${trickNo}/8 · <b>${trickPoints(R.plays)}</b>pt</span></div>
     ${v.solo
       ? `<div class="chip"><label>Points</label><span><b>${R.captured[0]}</b>–${R.captured[1]}</span></div>`
       : `<div class="chip"><label>Round</label><span><span class="t0c">${R.captured[0]}</span>–<span class="t1c">${R.captured[1]}</span></span></div>`}`;
@@ -401,7 +408,7 @@ function renderTable() {
     if (G.dealer === p) tags += '<span class="tag dealer" title="Dealer">D</span>';
     if (R.bidder === p && R.phase !== 'bidding') tags += `<span class="tag bidder" title="Bidder">★${bidLabel(R.high)}</span>`;
     if (R.phase !== 'roundEnd' && sitsOut(p)) { tags += '<span class="tag out" title="Sits out the Thani">out</span>'; cls.push('sitting'); }
-    else if (R.phase === 'play' || R.phase === 'roundEnd') tags += `<span class="tag tricks" title="Tricks taken">${R.tricksWon[p]}</span>`;
+    else if (R.phase === 'play' || R.phase === 'roundEnd') tags += `<span class="tag tricks" title="Pidi taken">${R.tricksWon[p]}</span>`;
     if (NET.on && p !== 0) {                                     // who is a bot, offline or away at an online table
       const s = netSeat(p);
       if (s && !s.human) tags += '<span class="tag bot" title="Played by a bot">bot</span>';
@@ -476,16 +483,16 @@ function renderSheetBase() {
     const jumps = [...(v.tiers || [v.dbl, top]), THANI].filter(x => opts.includes(x) && x !== UI.bidPick);
     const r2Title = !v.thani ? `Raise to ${v.r2}+?` : R.high >= top ? 'Call Thani?' : `Raise to ${v.r2}+, or call Thani?`;
     const r2Sub = !v.thani
-      ? `All 8 cards dealt. ${highTxt}. A raise means you pick the thuruppu${v.dbl ? `; ${v.dbl} and up doubles the kitty cards` : ''}.`
+      ? `All 8 cards dealt. ${highTxt}. A raise means you pick the thuruppu${v.dbl ? `; ${v.dbl} and up doubles the kooli cards` : ''}.`
       : R.high >= top
-      ? `All 8 cards dealt. ${highTxt}. Only Thani goes higher: you must win all 8 tricks alone, no thuruppu.`
-      : `All 8 cards dealt. ${highTxt}. A raise means you pick the thuruppu. Thani means winning all 8 tricks alone.`;
+      ? `All 8 cards dealt. ${highTxt}. Only Thani goes higher: you must win all 8 pidi alone, no thuruppu.`
+      : `All 8 cards dealt. ${highTxt}. A raise means you pick the thuruppu. Thani means winning all 8 pidi alone.`;
     const isThani = UI.bidPick === THANI;
     // Thani and COT are big calls, so each takes a second tap; a quick double-tap doesn't count.
     if (!isThani || (UI.thaniArm && UI.thaniArm.key !== key)) UI.thaniArm = null;
     const armed = !!UI.thaniArm;
-    const soloNote = v.solo && !r2 ? `<br>You play alone against the other two. ${v.dbl} and up doubles the kitty cards.` : '';
-    el.innerHTML = `<div class="sheet-head"><div class="sheet-title">${r2 ? r2Title : 'Your bid'}</div><div class="sheet-sub">${armed ? '<b>Thani:</b> win all 8 tricks alone. Tap again.' : r2 ? r2Sub : highTxt}${!v.solo && R.bidder >= 0 && team(R.bidder) === 0 && !r2 ? `<br>Your team holds the bid: you can still raise to ${v.r2} or more.` : ''}${soloNote}</div></div>
+    const soloNote = v.solo && !r2 ? `<br>You play alone against the other two. ${v.dbl} and up doubles the kooli cards.` : '';
+    el.innerHTML = `<div class="sheet-head"><div class="sheet-title">${r2 ? r2Title : 'Your bid'}</div><div class="sheet-sub">${armed ? '<b>Thani:</b> win all 8 pidi alone. Tap again.' : r2 ? r2Sub : highTxt}${!v.solo && R.bidder >= 0 && team(R.bidder) === 0 && !r2 ? `<br>Your team holds the bid: you can still raise to ${v.r2} or more.` : ''}${soloNote}</div></div>
       <div class="row">
         <div class="stepper">
           <button class="step" data-step="-1" ${i === 0 ? 'disabled' : ''} aria-label="Lower bid">−</button>
@@ -522,7 +529,7 @@ function renderSheetBase() {
     if (R.busy && R.decided) { el.innerHTML = waitHTML('Round over', '', true); return; }
     if (R.busy && R.plays.length) {
       const w = R.plays[winnerIndex(R.plays)].p;
-      el.innerHTML = waitHTML(`${who(w)} ${vb(w, 'takes', 'take')} the trick`, `+${trickPoints(R.plays)} for ${sideName(team(w))}`, true);
+      el.innerHTML = waitHTML(`${who(w)} ${vb(w, 'takes', 'take')} the pidi`, `+${trickPoints(R.plays)} for ${sideName(team(w))}`, true);
       return;
     }
     if (R.phase === 'play' && R.ask != null) {             // someone is waiting to be shown the thuruppu
@@ -534,7 +541,7 @@ function renderSheetBase() {
     }
     if (R.phase === 'roundEnd' || R.turn !== 0) {
       const sub = R.phase !== 'roundEnd' && sitsOut(0)
-        ? `You sit out this Thani. ${who(R.bidder)} must win all 8 tricks.`
+        ? `You sit out this Thani. ${who(R.bidder)} must win all 8 pidi.`
         : R.phase !== 'roundEnd' && cotHint(0)
         ? `Your team has made ${R.high} and ${TEAM_NAME[1]} has 0 points: you can <b>call COT</b> on your turn.`
         : lastTrickTxt();
@@ -544,7 +551,7 @@ function renderSheetBase() {
     const L = legal(0);
     const led = R.plays.length ? R.plays[0].card.suit : null;
     let title, sub;
-    if (R.thani && R.bidder === 0 && !led) { title = `Thani: trick ${R.trickNo + 1} of 8`; sub = 'Lead your unbeatable cards first: Jacks before the 9s.'; }
+    if (R.thani && R.bidder === 0 && !led) { title = `Thani: pidi ${R.trickNo + 1} of 8`; sub = 'Lead your unbeatable cards first: Jacks before the 9s.'; }
     else if (R.thani && R.bidder !== 0 && led) { title = `Follow ${symHTML(led)}`; sub = `Beat ${esc(NAMES[R.bidder])}'s card to break the Thani.`; }
     else if (R.mustPlayTrump && R.bidder === 0 && R.trump.revealedBy === 0) { title = 'Thuruppu revealed'; sub = 'Cut with your face-down card.'; }
     else if (R.mustPlayTrump) { title = 'Thuruppu revealed'; sub = `Play a ${symHTML(R.trump.suit)} if you have one.`; }
@@ -631,7 +638,7 @@ function renderOverlay() {
   else if (kind === 'decided') o.innerHTML = decidedHTML();
   else if (kind === 'lastpidi') o.innerHTML = lastPidiHTML();
   else if (kind === 'draw') o.innerHTML = drawHTML();
-  else if (kind === 'confirmScoring') o.innerHTML = `<div class="box"><h2>Switch to ${UI.pendingScoring === 'kitty' ? 'Kitty &amp; Joker' : 'First to 12'}?</h2>
+  else if (kind === 'confirmScoring') o.innerHTML = `<div class="box"><h2>Switch to ${UI.pendingScoring === 'kitty' ? 'Kooli &amp; Joker' : 'First to 12'}?</h2>
       <p>The two scores can't be carried over, so a new match starts and the current score is lost. The career score carries on.</p>
       <div class="row end"><button class="btn" data-act="back">Keep playing</button><button class="btn primary" data-act="scoringYes">Switch and start</button></div></div>`;
   else if (kind === 'confirmShuffle') o.innerHTML = `<div class="box"><h2>Shuffle the teams?</h2>
@@ -678,7 +685,7 @@ function introHTML() {
     : TEAMS.drawn
     ? `${v.n === 6 ? 'Six players, two teams of three' : 'Four players, two teams of two'}. You play in the <span class="t0c">${TEAM_SYM[0]} ${TEAM_NAME[0]}</span> with ${list(mates)}, against ${list(opps)}.`
     : `${v.n === 6 ? 'Six players, two teams of three' : 'Four players, two teams of two'}. The teams are drawn with Aces when you start: the first ${v.n === 6 ? 'three' : 'two'} to get an Ace form the Black team.`;
-  const kittyNow = s => s.game === 'tp' ? `kitty ${s.kitty.join('–')}` : s.mode === 'kitty' ? `kitty ${s.kitty[0]}–${s.kitty[1]}` : `${s.score[0]}–${s.score[1]}`;
+  const kittyNow = s => s.game === 'tp' ? `kooli ${s.kitty.join('–')}` : s.mode === 'kitty' ? `kooli ${s.kitty[0]}–${s.kitty[1]}` : `${s.score[0]}–${s.score[1]}`;
   return `<div class="box intro">
     <button class="linkbtn backlink" data-act="home">‹ All games</button>
     <div class="intro-mark ${id === 'tp' ? 'tp' : ''}"><span>${id === 'tp' ? '3' : id}</span></div>
@@ -688,11 +695,11 @@ function introHTML() {
       <li><b>${v.ranks.join(' ')}</b><span>high to low${v.ranks.length > 6 ? '; 8 and 7 score nothing' : ''}</span></li>
       <li><b>3 · 2 · 1 · 1</b><span>points for J, 9, A, 10 (${v.total} in all)</span></li>
       ${id === 'tp'
-        ? `<li><b>${v.open}+</b><span>opening bid; ${v.dbl} and up doubles the kitty cards</span></li>
-           <li><b>${VARIANTS.tp.kitty} each</b><span>kitty cards; can&rsquo;t pay and you get a Joker</span></li>`
+        ? `<li><b>${v.open}+</b><span>opening bid; ${v.dbl} and up doubles the kooli cards</span></li>
+           <li><b>${VARIANTS.tp.kitty} each</b><span>kooli cards; can&rsquo;t pay and you get a Joker</span></li>`
         : `<li><b>Thuruppu</b><span>the bid winner's hidden trump</span></li>
            ${scoring === 'kitty'
-             ? '<li><b>7 · 7</b><span>kitty cards; can&rsquo;t pay and your team gets a Joker</span></li>'
+             ? '<li><b>7 · 7</b><span>kooli cards; can&rsquo;t pay and your team gets a Joker</span></li>'
              : `<li><b>${TARGET}</b><span>game points wins the match</span></li>`}`}
     </ul>
     <div class="col">
@@ -703,6 +710,7 @@ function introHTML() {
       <button class="btn ghost wide" data-act="names">Player names</button>
       ${TEAMS.drawn && !v.solo ? '<button class="btn ghost wide" data-act="shuffleTeams">Shuffle teams</button>' : ''}
       ${v.solo ? '' : scoringSeg()}
+      ${levelSeg()}
       ${pointsSeg()}
       ${lookSeg()}
       ${vibeSeg()}
@@ -795,8 +803,8 @@ function saveNames() {
 function scoringSeg() {
   return `<div class="seg" role="group" aria-label="Scoring">
     <span>Scoring</span>
+    <button class="segbtn ${scoring === 'kitty' ? 'on' : ''}" data-scoring="kitty">Kooli &amp; Joker</button>
     <button class="segbtn ${scoring === 'twelve' ? 'on' : ''}" data-scoring="twelve">First to 12</button>
-    <button class="segbtn ${scoring === 'kitty' ? 'on' : ''}" data-scoring="kitty">Kitty &amp; Joker</button>
   </div>`;
 }
 
@@ -810,6 +818,11 @@ function pointsSeg() {
   return `<div class="seg" role="group" aria-label="Card points"><span>Card points</span>
     <button class="segbtn ${showPoints ? 'on' : ''}" data-points="on">Show</button>
     <button class="segbtn ${showPoints ? '' : 'on'}" data-points="off">Hide</button></div>`;
+}
+
+function levelSeg() {
+  return `<div class="seg" role="group" aria-label="Bots"><span>Bots</span>
+    ${Object.keys(LEVEL_LABEL).map(v => `<button class="segbtn ${botLevelSetting === v ? 'on' : ''}" data-level="${v}">${LEVEL_LABEL[v]}</button>`).join('')}</div>`;
 }
 
 function lookSeg() {
@@ -840,6 +853,7 @@ function menuHTML() {
       ${solo() ? '' : '<button class="btn wide" data-act="shuffleTeams">Shuffle teams</button>'}
       <button class="btn wide" data-act="rules">How to play</button>
       ${speedSeg(speed, 'data-speed')}
+      ${levelSeg()}
       ${pointsSeg()}
       ${lookSeg()}
       ${vibeSeg()}
@@ -874,10 +888,10 @@ function soloRoundHTML() {
     <dl class="sum">
       <div><dt>Bid</dt><dd><b>${r.bid}</b> by ${who(b)}${r.gain > 1 ? ' <span class="muted">(20+: double)</span>' : ''}</dd></div>
       <div><dt>Thuruppu</dt><dd>${suitHTML(R.trump.suit)}${R.trump.revealed ? '' : ' <span class="muted">(never revealed)</span>'}</dd></div>
-      <div><dt>Kitty</dt><dd>${pay}</dd></div>
+      <div><dt>Kooli</dt><dd>${pay}</dd></div>
       ${r.jokerOff && r.jokerOff.length ? `<div><dt>Joker removed</dt><dd>🃏 ${r.jokerOff.map(who).join(', ')}</dd></div>` : ''}
       ${r.jokerSeats && r.jokerSeats.length ? `<div><dt>Joker!</dt><dd class="bad">🃏 ${r.jokerSeats.map(who).join(' and ')} couldn't pay; everyone back to ${VARIANTS.tp.kitty}</dd></div>` : ''}
-      <div><dt>Kitty now</dt><dd>${seatList().map(s => `${who(s)} <b>${G.kitty[s]}</b>`).join(' · ')}</dd></div>
+      <div><dt>Kooli now</dt><dd>${seatList().map(s => `${who(s)} <b>${G.kitty[s]}</b>`).join(' · ')}</dd></div>
       <div><dt>Jokers now</dt><dd>${G.joker.some(j => j > 0)
         ? seatList().filter(s => G.joker[s] > 0).map(s => `${who(s)}${G.joker[s] > 1 ? ' ×' + G.joker[s] : ''}`).join(', ')
         : '<span class="muted">none</span>'}</dd></div>
@@ -904,15 +918,15 @@ function roundHTML() {
     </div>
     <dl class="sum">
       <div><dt>Bid</dt><dd><b>${bidLabel(r.bid)}</b> by ${who(R.bidder)}</dd></div>
-      ${r.cot ? `<div><dt>COT</dt><dd>called by ${who(r.cot.by)} in trick ${r.cot.trick}</dd></div>` : ''}
+      ${r.cot ? `<div><dt>COT</dt><dd>called by ${who(r.cot.by)} in pidi ${r.cot.trick}</dd></div>` : ''}
       ${r.thani
-        ? `<div><dt>Tricks won</dt><dd><b>${R.tricksWon[R.bidder]}</b> of 8 by ${who(R.bidder)}</dd></div>`
+        ? `<div><dt>Pidi won</dt><dd><b>${R.tricksWon[R.bidder]}</b> of 8 by ${who(R.bidder)}</dd></div>`
         : `<div><dt>Thuruppu</dt><dd>${suitHTML(R.trump.suit)}${R.trump.revealed ? '' : ' <span class="muted">(never revealed)</span>'}</dd></div>`}
       ${r.kitty ? `
-      <div><dt>Kitty</dt><dd>${TEAM_NAME[r.kitty.from]} ${r.kitty.from === 0 ? 'pay' : 'pays'} <b>${r.kitty.paid}</b> card${r.kitty.paid === 1 ? '' : 's'}</dd></div>
+      <div><dt>Kooli</dt><dd>${TEAM_NAME[r.kitty.from]} ${r.kitty.from === 0 ? 'pay' : 'pays'} <b>${r.kitty.paid}</b> card${r.kitty.paid === 1 ? '' : 's'}</dd></div>
       ${r.jokerOff && r.jokerOff.length ? `<div><dt>Joker removed</dt><dd>🃏 ${r.jokerOff.map(who).join(', ')}</dd></div>` : ''}
-      ${r.jokerTo != null ? `<div><dt>Joker!</dt><dd class="bad">🃏 ${TEAM_NAME[r.jokerTo]} couldn't pay; kitty reset to 7 · 7</dd></div>` : ''}
-      <div><dt>Kitty now</dt><dd>${TEAM_NAME[0]}: ${kittyText(0)}<br>${TEAM_NAME[1]}: ${kittyText(1)}</dd></div>
+      ${r.jokerTo != null ? `<div><dt>Joker!</dt><dd class="bad">🃏 ${TEAM_NAME[r.jokerTo]} couldn't pay; kooli reset to 7 · 7</dd></div>` : ''}
+      <div><dt>Kooli now</dt><dd>${TEAM_NAME[0]}: ${kittyText(0)}<br>${TEAM_NAME[1]}: ${kittyText(1)}</dd></div>
       <div><dt>Jokers now</dt><dd>${G.joker.some(j => j > 0)
         ? seatList().filter(s => G.joker[s] > 0).map(s => `<span class="t${team(s)}c">${esc(NAMES[s])}</span>${G.joker[s] > 1 ? ' ×' + G.joker[s] : ''}`).join(', ')
         : '<span class="muted">none</span>'}</dd></div>`
@@ -942,9 +956,9 @@ function rules28HTML() {
   <h3>Bidding</h3>
   <p>The opening bid is at least <b>14</b>. Bids run 14 to 20 in steps of 1, then 22, 24, 26, 28. While your partner holds the highest bid you may only raise it to 20 or more. After all 8 cards are dealt there is a second round for <b>20</b> and above, or Thani.</p>
   <h3>Thani and COT</h3>
-  <p><b>Thani</b>: the caller plays alone against the two opponents (the partner sits out), with no thuruppu, and must win all 8 tricks. <b>COT</b>: on a bid under 20, the bidding team claims all 28 points.</p>
+  <p><b>Thani</b>: the caller plays alone against the two opponents (the partner sits out), with no thuruppu, and must win all 8 pidi. <b>COT</b>: on a bid under 20, the bidding team claims all 28 points.</p>
   <h3>Scoring</h3>
-  <p>Made: 1 (14–19), 2 (20–23), 3 (24–27) or 4 (28). Set: the other team scores 2, 3, 4 or 5. Thani scores like 28; COT 2 if made, 3 to the others if not. <b>First to 12</b> and <b>Kitty &amp; Joker</b> (7 · 7 kitty cards) work exactly as in 56.</p>`;
+  <p>Made: 1 (14–19), 2 (20–23), 3 (24–27) or 4 (28). Set: the other team scores 2, 3, 4 or 5. Thani scores like 28; COT 2 if made, 3 to the others if not. <b>First to 12</b> and <b>Kooli &amp; Joker</b> (7 · 7 kooli cards) work exactly as in 56.</p>`;
 }
 
 function rulesTPHTML() {
@@ -954,9 +968,9 @@ function rulesTPHTML() {
   <h3>Bidding</h3>
   <p>The player right of the dealer must open with at least <b>12</b>. Bids go up in steps of 1 to 28. After all 8 cards are dealt there is a second round where anyone may raise to <b>20</b> or more; a new highest bidder picks the thuruppu afresh. There is no Thani call and no COT.</p>
   <h3>Play</h3>
-  <p>The highest bidder sets a hidden thuruppu exactly as in 56 and plays against the other two, who play together for that round. The bidder needs at least their bid in points from the tricks they take.</p>
-  <h3>Kitty and Joker</h3>
-  <p>Everyone starts with <b>${VARIANTS.tp.kitty}</b> kitty cards. If the bidder makes it, each of the other two gives the bidder 1 card. If the bidder fails, the bidder gives 1 card to each of the other two. A bid of <b>20 or more doubles</b> it: 2 cards each. You can play on with 0 cards. A player who has to pay and <b>can't pay in full</b> gets a <b>Joker</b>, and everyone goes back to ${VARIANTS.tp.kitty} cards. A bidder who makes their bid removes one of their own Jokers. The game has no end: play as long as you like.</p>`;
+  <p>The highest bidder sets a hidden thuruppu exactly as in 56 and plays against the other two, who play together for that round. The bidder needs at least their bid in points from the pidi they take.</p>
+  <h3>Kooli and Joker</h3>
+  <p>Everyone starts with <b>${VARIANTS.tp.kitty}</b> kooli cards. If the bidder makes it, each of the other two gives the bidder 1 card. If the bidder fails, the bidder gives 1 card to each of the other two. A bid of <b>20 or more doubles</b> it: 2 cards each. You can play on with 0 cards. A player who has to pay and <b>can't pay in full</b> gets a <b>Joker</b>, and everyone goes back to ${VARIANTS.tp.kitty} cards. A bidder who makes their bid removes one of their own Jokers. The game has no end: play as long as you like.</p>`;
 }
 
 function rules56HTML() {
@@ -972,19 +986,20 @@ function rules56HTML() {
   <p>Everyone gets 4 cards. The player right of the dealer, on the other team, must open with at least 28 and cannot pass. Bidding then goes round: raise or pass. Bids run 28 to 39 in steps of 1, then 40, 42, 44, 46, then 48, 52, 56. While your own team holds the highest bid you can't make a small raise, but you can raise it to 40 or more. A player who passed may bid again later. The auction ends after five passes in a row.</p>
   <p>After the thuruppu is set and all 8 cards are dealt, there is a second round starting right of the dealer. Anyone may raise to 40 or more (and above the current bid), including the bidding team. If someone raises, the new highest bidder picks the thuruppu afresh. If all six pass, play starts with the original bid.</p>
   <h3>Thani</h3>
-  <p>In the second round anyone may call <b>Thani</b>, which ranks above every bid, even 56. The Thani caller must win all 8 tricks alone: there is no thuruppu, their partners sit out, and they lead every trick. Losing a single trick ends the round. For example, J J 9 9 of spades with J J 9 9 of hearts is a sure Thani: lead the Jacks, then the 9s. Thani scores like 56: 4 points if won, 5 to the other team if lost.</p>
+  <p>In the second round anyone may call <b>Thani</b>, which ranks above every bid, even 56. The Thani caller must win all 8 pidi alone: there is no thuruppu, their partners sit out, and they lead every pidi. Losing a single pidi ends the round. For example, J J 9 9 of spades with J J 9 9 of hearts is a sure Thani: lead the Jacks, then the 9s. Thani scores like 56: 4 points if won, 5 to the other team if lost.</p>
   <h3>COT</h3>
-  <p>When the bid is under 40, any player on the bidding team may call <b>COT</b> on their turn during tricks 1 to 6, as long as the other team hasn't taken any points yet. It claims that the bidding team will take all 56 points. If they do, they score 2 instead of 1. If the other team takes any points, the COT fails at once and the other team scores 3, even if the original bid was already made.</p>
+  <p>When the bid is under 40, any player on the bidding team may call <b>COT</b> on their turn during pidi 1 to 6, as long as the other team hasn't taken any points yet. It claims that the bidding team will take all 56 points. If they do, they score 2 instead of 1. If the other team takes any points, the COT fails at once and the other team scores 3, even if the original bid was already made.</p>
   <h3>Thuruppu</h3>
   <p>The winning bidder places one card face-down. Its suit is the secret trump. They may instead choose no trump, which is announced to everyone at once, so nobody can ask for a thuruppu that round. That card stays locked until the trump is revealed, unless it is their last card. Everyone then gets 4 more cards.</p>
   <p>The bidder cannot play a thuruppu card without revealing it: no leading or discarding one while it is hidden. They may still follow suit when someone else leads that suit. If only thuruppu cards are left, playing one reveals it.</p>
   <h3>Play</h3>
-  <p>Eight tricks. Follow the led suit if you can. Tap <b>Last pidi</b> to see the previous trick again. If you can't, discard, or tap <b>Ask for thuruppu</b>: the bidder turns the face-down card up for everyone (<b>Show thuruppu</b>), and you must play a trump if you hold one. A bidder who can't follow taps <b>Show thuruppu</b> directly, and cuts with that card itself. Trumps count only once revealed. The highest trump wins the trick, otherwise the highest card of the led suit.</p>
-  <p>At the end of a round the last trick stays on screen until you tap <b>See result</b> (online, for a few seconds). Once the result is certain, the round ends early and everyone's remaining cards are shown: when the bidding team can no longer reach its bid, or when it has made the bid and a COT is no longer possible.</p>
+  <p>Eight pidi (tricks). Follow the led suit if you can. Tap <b>Last pidi</b> to see the previous pidi again. If you can't, discard, or tap <b>Ask for thuruppu</b>: the bidder turns the face-down card up for everyone (<b>Show thuruppu</b>), and you must play a trump if you hold one. A bidder who can't follow taps <b>Show thuruppu</b> directly, and cuts with that card itself. Trumps count only once revealed. The highest trump wins the pidi, otherwise the highest card of the led suit.</p>
+  <p>At the end of a round the last pidi stays on screen until you tap <b>See result</b> (online, for a few seconds). Once the result is certain, the round ends early and everyone's remaining cards are shown: when the bidding team can no longer reach its bid, or when it has made the bid and a COT is no longer possible.</p>
   <h3>Scoring</h3>
   <p>If the bidding team takes at least its bid it scores 1 (28–39), 2 (40–47), 3 (48–55) or 4 (56). If it falls short, the other team scores 2 (28–39), 3 (40–47), 4 (48–55) or 5 (56). Thani scores the same as 56. A COT scores 2 if made and 3 to the other team if not.</p>
-  <p><b>First to 12</b> (Scoring setting): game points add up and the first team to ${TARGET} wins the match.</p>
-  <p><b>Kitty &amp; Joker</b>: each team starts with a kitty of 7 cards. After each round the losing team pays the winners as many kitty cards as the game points. A team can play on with an empty kitty (14 · 0) and win cards back. Only when a team loses a round and <b>can't pay in full</b> (it owes more cards than it has) does it get a <b>Joker</b> on every member (Jokers add up), and the kitty is shared out 7 and 7 again. The Joker count in the top bar is the team's Jokers right now; each player's own Jokers show on their seat. Kitty cards are in team colours: a team that pays gives back the other team's cards first, so a kitty of 10 shows as 7 of its own colour plus 3 won. To remove Jokers, the team must win the bidding and make the bid (any bid, Thani or a made COT): in the very first round after its latest Joker, every member removes one; after that, only the player who made the winning bid removes one of their own.</p>
+  <p>The Scoring setting picks how those game points are used: <b>Kooli &amp; Joker</b> (the default) or <b>First to 12</b>.</p>
+  <p><b>First to 12</b>: game points add up and the first team to ${TARGET} wins the match.</p>
+  <p><b>Kooli &amp; Joker</b>: each team starts with 7 <b>kooli</b> cards (the payment cards). After each round the losing team pays the winners as many kooli cards as the game points. A team can play on with no kooli left (14 · 0) and win cards back. Only when a team loses a round and <b>can't pay in full</b> (it owes more cards than it has) does it get a <b>Joker</b> on every member (Jokers add up), and the kooli is shared out 7 and 7 again. The Joker count in the top bar is the team's Jokers right now; each player's own Jokers show on their seat. Kooli cards are in team colours: a team that pays gives back the other team's cards first, so a kooli of 10 shows as 7 of its own colour plus 3 won. To remove Jokers, the team must win the bidding and make the bid (any bid, Thani or a made COT): in the very first round after its latest Joker, every member removes one; after that, only the player who made the winning bid removes one of their own.</p>
   <p><b>Career score</b> (in the menu and the round summary): every round's game points keep adding up in the background, whichever scoring you play. A new Ace draw starts it again.</p>
 `;
 }
@@ -997,7 +1012,7 @@ function friendsRulesHTML() {
   <p><b>1. Create a table.</b> Tap <b>Play with friends</b>, type your name (everyone at the table sees it), and tap <b>Create a table</b>. The table plays the game you opened. You get a 4-letter table code, such as <b>KX7P</b>. You are the <b>host</b>.</p>
   <p><b>2. Invite.</b> Tap <b>Share…</b> to send the invite on WhatsApp or any other app. It contains a link and the code. Or tap <b>Copy code</b> and tell people the code.</p>
   <p><b>3. Join.</b> Friends tap the link to play in their browser (iPhone too), or open the app, tap <b>Play with friends</b>, type their name and the code, and tap <b>Join</b>. Everyone who joins appears in a seat. Seats left empty are bots.</p>
-  <p><b>4. Start.</b> Only the host chooses the <b>scoring</b>, the <b>teams</b> (drawn with Aces, or as seated: every other seat is one team; tap an empty seat to move) and the <b>bot speed</b> (Thani Pidi has no teams and always uses kitty cards), then taps <b>Start</b>. The host can change the bot speed during the game from the menu. Others can still join a game in progress by taking a bot's seat.</p>
+  <p><b>4. Start.</b> Only the host chooses the <b>scoring</b>, the <b>teams</b> (drawn with Aces, or as seated: every other seat is one team; tap an empty seat to move) and the <b>bot speed</b> (Thani Pidi has no teams and always uses kooli cards), then taps <b>Start</b>. The host can change the bot speed during the game from the menu. Others can still join a game in progress by taking a bot's seat.</p>
   <p><b>Your turn.</b> You have <b>45 seconds</b> for each turn; after that a bot plays that one turn for you. Miss two turns in a row and a bot takes over your seat until you tap <b>I'm back</b>. When someone asks for the thuruppu, a bidder who doesn't tap <b>Show thuruppu</b> within 10 seconds has it shown for them. After each round, the next one starts when everyone taps <b>Next round</b>, or after 25 seconds.</p>
   <p><b>If you drop out.</b> If your phone loses signal or you close the app, the game carries on: your turns wait only 12 seconds, then a bot plays them. Open the game again and tap <b>Play with friends → Rejoin table</b> (or open the link again) to take your seat back with your own cards. If everyone leaves, the table pauses after 45 seconds and carries on when someone returns.</p>
   <p><b>Leaving.</b> Use <b>Leave table</b> in the menu. If the host leaves, another player becomes host. A table closes by itself after a day without play.</p>`;
@@ -1163,6 +1178,12 @@ document.addEventListener('click', e => {
     applyLook(); renderOverlay();
     return;
   }
+  if (t.dataset.level) {
+    botLevelSetting = t.dataset.level;
+    try { localStorage.setItem(LEVEL_KEY, botLevelSetting); } catch (err) { /* ignore */ }
+    setBotLevel(botLevelSetting); renderOverlay();
+    return;
+  }
   if (t.dataset.vibe) {
     vibration = t.dataset.vibe === 'on';
     try { localStorage.setItem(VIBE_KEY, t.dataset.vibe); } catch (err) { /* ignore */ }
@@ -1289,6 +1310,37 @@ function turnSignal() {
   FX.nudge = setTimeout(() => { if (FX.turn === key) pulse(sheet); }, NUDGE_MS);   // still waiting: once more
 }
 function pulse(el) { el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); }
+
+// ---------- Keep the screen on during a game ----------
+// Phones dim and lock while you wait for the others. So the screen stays on at a table, and is let go after
+// five minutes without a touch, so a phone left lying doesn't drain.
+const AWAKE_MS = 5 * 60 * 1000;
+const AWAKE = { touched: Date.now(), sent: null, lock: null, asking: false };
+const atTable = () => NET.on || (!!(G && G.R) && !['home', 'intro', 'friends'].includes(UI.overlay));
+function keepAwake() {
+  const want = atTable() && Date.now() - AWAKE.touched < AWAKE_MS && document.visibilityState === 'visible';
+  const cap = window.Capacitor;
+  if (cap && cap.isNativePlatform && cap.isNativePlatform()) {            // the Android app sets its window flag
+    if (want === AWAKE.sent) return;
+    AWAKE.sent = want;
+    try { ((cap.Plugins && cap.Plugins.ScreenOn) || cap.registerPlugin('ScreenOn')).set({ on: want }).catch(() => {}); } catch (e) { /* iOS */ }
+    return;
+  }
+  if (!navigator.wakeLock) return;                                       // browsers: the Screen Wake Lock
+  if (want && !AWAKE.lock && !AWAKE.asking) {
+    AWAKE.asking = true;
+    navigator.wakeLock.request('screen').then(lock => {
+      AWAKE.lock = lock; AWAKE.asking = false;
+      lock.addEventListener('release', () => { if (AWAKE.lock === lock) AWAKE.lock = null; });
+    }, () => { AWAKE.asking = false; });                                  // e.g. battery saver says no
+  } else if (!want && AWAKE.lock) {
+    AWAKE.lock.release().catch(() => {});
+    AWAKE.lock = null;
+  }
+}
+document.addEventListener('pointerdown', () => { AWAKE.touched = Date.now(); keepAwake(); }, true);
+document.addEventListener('visibilitychange', keepAwake);
+setInterval(keepAwake, 5000);
 
 // =========================================================================
 //  Online play: friends at one table through the game server (server/src/index.js)
@@ -1509,8 +1561,8 @@ function lobbyHTML() {
       <div class="col"><button class="btn primary" data-act="share">Share…</button><button class="btn ghost small" data-act="copycode">${UI.copied ? 'Copied!' : 'Copy code'}</button></div></div>
     <p class="muted small">Friends open the link, or tap <b>Play with friends</b> in the app and enter the code.${NET.status !== 'open' ? ' <b>Reconnecting…</b>' : ''}</p>
     <div class="lobby-seats">${m.seats.map(seatRow).join('')}</div>
-    <p class="muted small">${v.solo ? 'Each player for themselves, scored with kitty cards.' : draw ? 'Teams are drawn with Aces when the game starts.' : `Teams as seated: seats ${size === 4 ? '1, 3 against 2, 4' : '1, 3, 5 against 2, 4, 6'}. Tap an empty seat to move.`}</p>
-    ${v.solo ? '' : seg('Scoring', 'scoring', [['twelve', 'First to 12'], ['kitty', 'Kitty &amp; Joker']], m.settings.scoring)}
+    <p class="muted small">${v.solo ? 'Each player for themselves, scored with kooli cards.' : draw ? 'Teams are drawn with Aces when the game starts.' : `Teams as seated: seats ${size === 4 ? '1, 3 against 2, 4' : '1, 3, 5 against 2, 4, 6'}. Tap an empty seat to move.`}</p>
+    ${v.solo ? '' : seg('Scoring', 'scoring', [['kitty', 'Kooli &amp; Joker'], ['twelve', 'First to 12']], m.settings.scoring)}
     ${v.solo ? '' : seg('Teams', 'teams', [['draw', 'Ace draw'], ['seats', 'As seated']], m.settings.teams)}
     ${speedSeg(m.settings.speed || 'normal', m.isHost ? 'data-netspeed' : null)}
     ${m.isHost

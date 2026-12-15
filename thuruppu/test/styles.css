@@ -198,7 +198,7 @@ button { font: inherit; color: inherit; }
 .seat.sitting .av { opacity: .45; filter: grayscale(.7); }
 .bidval.thani { font-size: 17px; min-width: 56px; }
 .tag.tricks { background: rgba(8, 14, 12, .78); color: var(--muted); }
-.tag.tricks::after { content: " tr"; font-weight: 600; }
+.tag.tricks::after { content: " pidi"; font-weight: 600; }
 .bubble {
   position: absolute; top: -10px; left: calc(50% + 12px);
   background: var(--brass); color: var(--brass-ink); font: 800 13px/1 var(--display);
