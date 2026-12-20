@@ -81,7 +81,7 @@ applyTeams();
 // The one version for the web link and the Android/iOS app (shown in the menu).
 // android/app/build.gradle reads `name` and `build` from this line, so keep its shape.
 // Bump `build` on every publish; bump `name` for each release (1.0.2 -> 1.0.3 for fixes, 1.1.0 for features).
-const APP_VERSION = { name: '1.10.3', build: 31, date: '15 Dec 2026', note: 'Behind the scenes: the game code is organised into smaller parts and checked automatically. Nothing changes in play.' };
+const APP_VERSION = { name: '1.10.5', build: 33, date: '20 Dec 2026', note: 'Smarter bots: they play their Jack early when the pidi is safe, instead of keeping it to be cut later.' };
 // How long each automatic step waits (ms). The online server has its own matching times (TRICK_MS, SPEED_X).
 // The end of a round has no timer offline: the cards stay until you tap "See result".
 const SPEEDS = {
@@ -126,14 +126,14 @@ function applyLook() {
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = bar;
   } catch (e) { /* no DOM */ }
-  try {                                                  // the Android app's status bar follows
+  try {                       // Android app: the page shows through the bars; set their icons to match
     const cap = window.Capacitor;
     if (cap && cap.isNativePlatform && cap.isNativePlatform()) {
-      const sb = (cap.Plugins && cap.Plugins.StatusBar) || cap.registerPlugin('StatusBar');
-      sb.setStyle({ style: look === 'light' ? 'LIGHT' : 'DARK' });
-      sb.setBackgroundColor({ color: bar });
+      const sb = (cap.Plugins && cap.Plugins.SystemBars) || cap.registerPlugin('SystemBars');
+      const p = sb.setStyle({ style: look === 'light' ? 'LIGHT' : 'DARK' });   // DARK = light icons
+      if (p && p.catch) p.catch(() => {});
     }
-  } catch (e) { /* iOS has no bar colour */ }
+  } catch (e) { /* no native bars */ }
 }
 applyLook();
 
