@@ -1316,11 +1316,23 @@ function aiPickCard(p, cards) {
   // how likely it is to survive the players still to come.
   const winners = cards.filter(c => wouldWin(p, c));
   if (winners.length) {
-    if (last) return winners.sort((a, b) => isT(a) - isT(b) || lowPow(a, b))[0];   // nobody left: cheapest winner
+    // A pidi I'm sure to take: put the most points into it (a Jack before a 9), so what I keep for later, which may
+    // still be cut, is worth less. Never a thuruppu card while another winner exists.
+    const bankIt = list => list.filter(c => !isT(c) && POINTS[c.rank] > 0)
+      .sort((a, b) => POINTS[b.rank] - POINTS[a.rank] || POWER[b.rank] - POWER[a.rank])[0];
+    if (last) return bankIt(winners) || winners.sort((a, b) => isT(a) - isT(b) || lowPow(a, b))[0];
     const options = winners.map(c => ({ c, h: holdProb(asPlay(p, c), p) }));
+    const sure = bankIt(options.filter(o => o.h >= 0.9).map(o => o.c));
+    if (sure) return sure;
     // The cheapest card that will probably hold (don't burn a thuruppu on an empty trick).
     const safe = options.filter(o => o.h >= 0.6)
       .sort((a, b) => isT(a.c) - isT(b.c) || POWER[a.c.rank] - POWER[b.c.rank]);
+    // Cash the master (e.g. the Jack) now if I hold most of its suit: the others will soon have none of it and can
+    // cut, so keeping it for a later pidi risks its points. Never a thuruppu card, and only if it would hold now.
+    const suitSize = V.ranks.length * V.copies;
+    const cash = safe.filter(o => !isT(o.c) && POINTS[o.c.rank] > 0 && unseenHigher(o.c, p) === 0
+      && R.hands[p].filter(x => x.suit === o.c.suit).length * 2 >= suitSize);
+    if (cash.length) return cash.sort((a, b) => POWER[b.c.rank] - POWER[a.c.rank])[0].c;
     if (safe.length && (pts >= 1 || !isT(safe[0].c))) return safe[0].c;
     // Nothing safe, but plenty on the table: go with my best chance.
     if (pts >= 3) return options.sort((a, b) => b.h - a.h || POWER[a.c.rank] - POWER[b.c.rank])[0].c;
