@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Raga-lite · Kalpaka Studio</title>
+  <meta name="description" content="An early experiment that listens to Carnatic music and suggests the raga.">
+  <style>
+    :root { color-scheme: dark; --bg: #17120e; --panel: #211a13; --line: #4a3a2b; --ink: #f1e6d6; --soft: #c4ad90; --amber: #e8a94a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+    main { max-width: 860px; margin: 0 auto; padding: 32px 16px 48px; }
+    h1 { font-size: clamp(38px, 9vw, 56px); line-height: 1.1; letter-spacing: -1px; margin: 0; }
+    h2 { font-size: 20px; margin: 36px 0 8px; }
+    p { margin: 0 0 12px; }
+    .lead { font-size: 20px; margin: 8px 0 20px; color: var(--soft); }
+    .soft { color: var(--soft); font-size: 15px; }
+    a { color: var(--amber); }
+    video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border: 1px solid var(--line); border-radius: 12px; }
+    .jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .jump button { font: inherit; min-height: 44px; padding: 6px 14px; color: inherit; background: var(--panel); border: 1px solid #6b5743; border-radius: 8px; cursor: pointer; }
+    .jump button:hover { border-color: var(--amber); }
+    :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+    footer { margin-top: 36px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Raga-lite</h1>
+  <p class="lead">It listens to Carnatic music and suggests the raga.</p>
+
+  <video id="video" controls playsinline preload="metadata" poster="poster.jpg" src="raga-lite-five-ragas.mp4">
+    <a href="raga-lite-five-ragas.mp4">Download the video</a>
+  </video>
+  <div class="jump" role="group" aria-label="Go to a raga in the video">
+    <button data-at="3">Kanada</button><button data-at="30.1">Hamsadhwani</button><button data-at="56.6">Bilahari</button><button data-at="83.2">Atana</button><button data-at="110.2">Todi</button>
+  </div>
+  <p class="soft">The app was new to the Kanada and Todi songs. The other three were in its training music. 25 seconds of the Todi listening are skipped.</p>
+
+  <h2>What it is</h2>
+  <p>Raga-lite follows the melody, finds Sa, and compares how the notes move with the 59 ragas it has learned so far. It can listen to a recording, or to someone singing or playing nearby.</p>
+  <p>It is an early, non-commercial experiment, and it still makes mistakes. On 67 recordings it had not learned from, its first suggestion was right for 52, after listening for up to two minutes. The app is not available to download yet.</p>
+
+  <h2>Music in the video</h2>
+  <p class="soft">Short excerpts, with the volume evened out. Our thanks to the musicians. Each part of the video stays under the licence of its song.</p>
+  <ul>
+    <li><strong>Kanada</strong> (varnam) and <strong>Todi</strong> (Kaddanuvariki)<br>Aswin Sai Narain, live at home, 2015. <a href="https://archive.org/details/jamendo-146935">Source</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></li>
+    <li><strong>Hamsadhwani</strong> (Varana Mukha), Vivek Mozhikulam<br><strong>Bilahari</strong> (Kalanidathanugadhe), Hamzini<br><strong>Atana</strong> (Sakala Graha Bala), Raghav Krishna<br>From Saraga Audiovisual (Shankar, Plaja-Roglans, Nuttall, Rocamora and Serra, ISMIR 2024). <a href="https://zenodo.org/records/17405610">Source</a>, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>, not for commercial use</li>
+  </ul>
+
+  <footer>
+    <p>Thoughts or corrections? <a href="mailto:kalpakastudiohq@gmail.com">kalpakastudiohq@gmail.com</a></p>
+    <p class="soft">Kalpaka Studio, Kerala</p>
+  </footer>
+</main>
+<script>
+  const video = document.getElementById('video');
+  for (const b of document.querySelectorAll('[data-at]')) b.onclick = () => { video.currentTime = +b.dataset.at; video.play(); video.scrollIntoView({ block: 'nearest' }); };
+</script>
+</body>
+</html>
