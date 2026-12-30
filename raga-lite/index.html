@@ -12,12 +12,15 @@
     body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
     main { max-width: 860px; margin: 0 auto; padding: 32px 16px 48px; }
     h1 { font-size: clamp(38px, 9vw, 56px); line-height: 1.1; letter-spacing: -1px; margin: 0; }
+    h3 { font-size: 17px; margin: 24px 0 4px; }
     h2 { font-size: 20px; margin: 36px 0 8px; }
     p { margin: 0 0 12px; }
     .lead { font-size: 20px; margin: 8px 0 20px; color: var(--soft); }
     .soft { color: var(--soft); font-size: 15px; }
     a { color: var(--amber); }
     video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border: 1px solid var(--line); border-radius: 12px; }
+    figure { margin: 0 0 36px; }
+    figure h2 { margin-top: 0; }
     .jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
     .jump button { font: inherit; min-height: 44px; padding: 6px 14px; color: inherit; background: var(--panel); border: 1px solid #6b5743; border-radius: 8px; cursor: pointer; }
     .jump button:hover { border-color: var(--amber); }
@@ -32,23 +35,46 @@
   <h1>Raga-lite</h1>
   <p class="lead">It listens to Carnatic music and suggests the raga.</p>
 
-  <video id="video" controls playsinline preload="metadata" poster="poster.jpg" src="raga-lite-five-ragas.mp4">
+  <figure>
+  <h2>Five ragas</h2>
+  <video controls playsinline preload="metadata" poster="poster.jpg" src="raga-lite-five-ragas.mp4">
     <a href="raga-lite-five-ragas.mp4">Download the video</a>
   </video>
-  <div class="jump" role="group" aria-label="Go to a raga in the video">
+  <div class="jump" role="group" aria-label="Go to a raga in the first video">
     <button data-at="3">Kanada</button><button data-at="30.1">Hamsadhwani</button><button data-at="56.6">Bilahari</button><button data-at="83.2">Atana</button><button data-at="110.2">Todi</button>
   </div>
   <p class="soft">The app was new to the Kanada and Todi songs. The other three were in its training music. 25 seconds of the Todi listening are skipped.</p>
+  </figure>
+
+  <figure>
+  <h2>Ten ragas, with the notes heard</h2>
+  <video controls playsinline preload="metadata" poster="poster-ten.jpg" src="raga-lite-ten-ragas.mp4">
+    <a href="raga-lite-ten-ragas.mp4">Download the video</a>
+  </video>
+  <div class="jump" role="group" aria-label="Go to a raga in the second video">
+    <button data-at="4.1">Kanada</button><button data-at="34.7">Todi</button><button data-at="65.4">Kambhoji</button><button data-at="107.3">Behag</button><button data-at="137.4">Anandabhairavi</button><button data-at="167.5">Mayamalavagaula</button><button data-at="198.4">Sankarabharanam</button><button data-at="228.9">Kedaragaula</button><button data-at="259.1">Bhairavi</button><button data-at="289.6">Sindhubhairavi</button>
+  </div>
+  <p class="soft">The app did not learn from any of these ten recordings. They are chosen examples that went well, not a test. Long waits are shortened, and the caption says by how much.</p>
+  </figure>
 
   <h2>What it is</h2>
   <p>Raga-lite follows the melody, finds Sa, and compares how the notes move with the 59 ragas it has learned so far. It can listen to a recording, or to someone singing or playing nearby.</p>
   <p>It is an early, non-commercial experiment, and it still makes mistakes. On 67 recordings it had not learned from, its first suggestion was right for 52, after listening for up to two minutes. The app is not available to download yet.</p>
 
-  <h2>Music in the video</h2>
-  <p class="soft">Short excerpts, with the volume evened out. Our thanks to the musicians. Each part of the video stays under the licence of its song.</p>
+  <h2>Music in the videos</h2>
+  <p class="soft">Short excerpts, with the volume evened out. Our thanks to the musicians.</p>
+  <h3>Five ragas</h3>
+  <p class="soft">Each part of this video stays under the licence of its song.</p>
   <ul>
     <li><strong>Kanada</strong> (varnam) and <strong>Todi</strong> (Kaddanuvariki)<br>Aswin Sai Narain, live at home, 2015. <a href="https://archive.org/details/jamendo-146935">Source</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></li>
     <li><strong>Hamsadhwani</strong> (Varana Mukha), Vivek Mozhikulam<br><strong>Bilahari</strong> (Kalanidathanugadhe), Hamzini<br><strong>Atana</strong> (Sakala Graha Bala), Raghav Krishna<br>From Saraga Audiovisual (Shankar, Plaja-Roglans, Nuttall, Rocamora and Serra, ISMIR 2024). <a href="https://zenodo.org/records/17405610">Source</a>, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>, not for commercial use</li>
+  </ul>
+  <h3>Ten ragas</h3>
+  <p class="soft">This video is shared under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</p>
+  <ul>
+    <li><strong>Kanada</strong>, <strong>Todi</strong>, <strong>Behag</strong> and <strong>Sindhubhairavi</strong><br>Aswin Sai Narain, live at home, 2015. <a href="https://archive.org/details/jamendo-146935">Source</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></li>
+    <li><strong>Mayamalavagaula</strong><br>Music@NCBS, Carnatic Concert Live, 31 July 2015. <a href="https://archive.org/details/jamendo-150288">Source</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></li>
+    <li><strong><a href="https://archive.org/details/SriRaghuvaraprameyaKambodhi">Kambhoji</a></strong>, <strong><a href="https://archive.org/details/VarnamAnandabhairavi">Anandabhairavi</a></strong>, <strong><a href="https://archive.org/details/4.SankaracharyamSankarabharanam">Sankarabharanam</a></strong>, <strong><a href="https://archive.org/details/3.VanajanayanaKedaragaulai">Kedaragaula</a></strong> and <strong><a href="https://archive.org/details/VarnamBhairavi">Bhairavi</a></strong><br>Smt Pushpa Srivatsan. Shared as public domain, <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a></li>
   </ul>
 
   <footer>
@@ -57,8 +83,11 @@
   </footer>
 </main>
 <script>
-  const video = document.getElementById('video');
-  for (const b of document.querySelectorAll('[data-at]')) b.onclick = () => { video.currentTime = +b.dataset.at; video.play(); video.scrollIntoView({ block: 'nearest' }); };
+  const videos = [...document.querySelectorAll('video')];
+  for (const v of videos) {
+    v.onplay = () => videos.forEach(o => o !== v && o.pause());
+    for (const b of v.parentNode.querySelectorAll('[data-at]')) b.onclick = () => { v.currentTime = +b.dataset.at; v.play(); v.scrollIntoView({ block: 'nearest' }); };
+  }
 </script>
 </body>
 </html>
