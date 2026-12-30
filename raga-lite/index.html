@@ -27,6 +27,9 @@
     :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
     ul { list-style: none; margin: 0; padding: 0; }
     li { padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+    .ragas { columns: 4 136px; column-gap: 12px; font-size: 15px; }
+    @media (max-width: 350px) { .ragas { font-size: 13px; column-gap: 8px; } }
+    .ragas li { padding: 3px 0 3px 12px; text-indent: -12px; border: 0; break-inside: avoid; }
     footer { margin-top: 36px; }
   </style>
 </head>
@@ -60,6 +63,11 @@
   <h2>What it is</h2>
   <p>Raga-lite follows the melody, finds Sa, and compares how the notes move with the 59 ragas it has learned so far. It can listen to a recording, or to someone singing or playing nearby.</p>
   <p>It is an early, non-commercial experiment, and it still makes mistakes. On 67 recordings it had not learned from, its first suggestion was right for 52, after listening for up to two minutes. The app is not available to download yet.</p>
+
+  <h2>The 59 ragas it knows</h2>
+  <ul class="ragas">
+    <li>Abheri</li><li>Abhogi</li><li>Anandabhairavi</li><li>Arabhi</li><li>Atana</li><li>Begada</li><li>Behag</li><li>Bhairavi</li><li>Bilahari</li><li>Desh</li><li>Devagandhari</li><li>Dhanyasi</li><li>Dharmavati</li><li>Dwijavanti</li><li>Gaula</li><li>Hamsadhwani</li><li>Harikambhoji</li><li>Hindolam</li><li>Husseni</li><li>Kalyani</li><li>Kamas</li><li>Kamavardani (Pantuvarali)</li><li>Kambhoji</li><li>Kanada</li><li>Kapi</li><li>Kedaragaula</li><li>Keeravani</li><li>Kharaharapriya</li><li>Kuntalavarali</li><li>Latangi</li><li>Madhyamavati</li><li>Mayamalavagaula</li><li>Mohanam</li><li>Mukhari</li><li>Nalinakanthi</li><li>Nata</li><li>Natakurinji</li><li>Nilambari</li><li>Purvikalyani</li><li>Ranjani</li><li>Revati</li><li>Ritigaula</li><li>Sahana</li><li>Sama</li><li>Sankarabharanam</li><li>Saveri</li><li>Sencurutti</li><li>Shanmukhapriya</li><li>Simhendramadhyamam</li><li>Sindhubhairavi</li><li>Sri</li><li>Sriranjani</li><li>Suddha Dhanyasi</li><li>Surati (Surutti)</li><li>Todi</li><li>Varali</li><li>Vasantha</li><li>Yadukula Kambhoji</li><li>Yamunakalyani</li>
+  </ul>
 
   <h2>Music in the videos</h2>
   <p class="soft">Short excerpts, with the volume evened out. Our thanks to the musicians.</p>
